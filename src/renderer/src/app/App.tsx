@@ -6,12 +6,14 @@ import { go, useRoute } from './router'
 import { MENU_BOTTOM, MENU_TOP, PAGE_TITLE } from './menu'
 import { Pages } from './Pages'
 import { ToastHost } from '@/common/ui'
+import { Mini } from '@/mini/Mini'
 
 export function App(): JSX.Element {
   const [page, rest] = useRoute()
   const [pair, setPair] = useState<PairInfo | null>(null)
   const [sync, setSync] = useState<SyncStatus | null>(null)
   const [q, setQ] = useState('')
+  const [unread, setUnread] = useState(0)
 
   useEffect(() => {
     void window.api.pairInfo().then(setPair)
@@ -19,18 +21,22 @@ export function App(): JSX.Element {
     const a = window.api.onPairChange(setPair)
     const b = window.api.onSyncStatus(setSync)
     const c = window.api.onNavigate((r) => go(r))
-    if (!location.hash && getLocal().lastRoute) go(getLocal().lastRoute)
+    void window.api.chatUnread().then(setUnread)
+    const d = window.api.onChatUnread(setUnread)
+    if (!location.hash && getLocal().lastRoute && getLocal().lastRoute !== 'mini') go(getLocal().lastRoute)
     return () => {
       a()
       b()
       c()
+      d()
     }
   }, [])
   useEffect(() => {
-    if (page && page !== getLocal().lastRoute && page !== 'onboarding') void setLocal({ lastRoute: page })
+    if (page && page !== getLocal().lastRoute && page !== 'onboarding' && page !== 'mini') void setLocal({ lastRoute: page })
   }, [page])
 
   const local = useLocal()
+  if (page === 'mini') return <Mini rest={rest} />
   const onboarding = !local.onboarded
   if (onboarding || page === 'onboarding')
     return (
@@ -58,6 +64,7 @@ export function App(): JSX.Element {
             <button key={m.key} className={page === m.key ? 'on' : ''} onClick={() => go(m.key)}>
               <Icon name={m.icon} />
               {m.name}
+              {m.key === 'chat' && unread > 0 && <span className="badge">{unread}</span>}
             </button>
           ))}
           <div className="nav-sep" />

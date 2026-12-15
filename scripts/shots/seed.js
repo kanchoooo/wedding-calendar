@@ -63,5 +63,15 @@ window.__seedMore = async (api, me, P, id) => {
     const b = await new Promise((r) => c.toBlob(r, 'image/png'))
     const pid = await api.mediaAddData('albHallDEMO', `hall${i}.png`, new Uint8Array(await b.arrayBuffer()), slots[i])
     await api.dbSet('photos', pid, { [`stars.${me}`]: 4 - (i % 3), [`heart.${P}`]: i === 1, [`stars.${P}`]: 5 - i })
+    ;(window.__pids ??= []).push(pid)
   }
+  // 대화방 견본: 링크 미리보기 · 답장 · 공감 · 큰 이모티콘 · 사진 묶음 · 공지
+  const now = Date.now()
+  await api.dbSetMany([
+    { col: 'chat', id: 'chatL1DEMO', patch: { text: '여기 후기 봐봐 https://example.com/hall-review 주차 설명 잘 돼 있어', by: P, kind: 'text', lp: { url: 'https://example.com/hall-review', title: '광화문 웨딩홀 3곳 투어 후기 정리', image: null, site: 'example.com' }, [`react.${me}`]: '👍' } },
+    { col: 'chat', id: 'chatL2DEMO', patch: { text: '오 좋다 토요일에 물어볼 것도 적어 갈게', by: me, kind: 'text', reply: 'chatL1DEMO' } },
+    { col: 'chat', id: 'chatL3DEMO', patch: { by: me, kind: 'photo', refs: window.__pids.slice(0, 3), text: '' } },
+    { col: 'chat', id: 'chatL4DEMO', patch: { text: '💍🥰', by: P, kind: 'text', [`react.${me}`]: '❤️' } },
+    { col: 'profile', id: 'main', patch: { chatPin: 'chatL2DEMO', [`readAt.${P}`]: now - 60000 } }
+  ])
 }

@@ -16,6 +16,7 @@ import { Pairing } from './pairing'
 import { Alerts } from './alerts'
 import { Uploads } from './uploads'
 import { linkPreview } from './linkpreview'
+import { MiniWindows } from './mini'
 import { exportXlsx, importXlsx, type Sheet } from './xlsx'
 
 // ───────── 시험용 별도 프로필 ─────────
@@ -55,6 +56,10 @@ let media: Media
 let pairing: Pairing
 let alerts: Alerts
 let uploads: Uploads
+let mini: MiniWindows
+/** 화면 코드를 띄운 우리 창 (본 창·동기화 창 말고 작은 창들) */
+const ourWins = new Set<BrowserWindow>()
+let unread = 0
 let syncStatus: import('@shared/api').SyncStatus = { state: 'off', lastSync: null, pendingFiles: 0 }
 const startHidden = process.argv.includes('--hidden') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin)
 const live = new Set<Notification>()
@@ -76,8 +81,8 @@ function createMainWindow(): void {
     width: w,
     height: h,
     ...(pos && pos.length === 2 ? { x: pos[0], y: pos[1] } : {}),
-    minWidth: 1040,
-    minHeight: 680,
+    minWidth: Math.min(1040, w),
+    minHeight: Math.min(680, h),
     show: false,
     title: '웨딩캘린더',
     backgroundColor: '#FBF8F4',
@@ -155,7 +160,8 @@ function notify(title: string, body: string, route?: string): void {
   const n = new Notification({ title, body, silent: false })
   live.add(n)
   n.on('click', () => {
-    showMain(route)
+    if (route === 'chat') mini.openChat()
+    else showMain(route)
     live.delete(n)
   })
   n.on('close', () => live.delete(n))
@@ -179,40 +185,75 @@ function ago(t: number): string {
   return `${Math.round(h / 24)}일 전`
 }
 
+function trayMenu(): Menu {
+  return Menu.buildFromTemplate([
+    { label: '빠른 패널', click: () => mini.showPanel(tray, 'today') },
+    { label: unread ? `대화 (안 읽음 ${unread})` : '대화 창 열기', click: () => mini.openChat() },
+    { type: 'separator' },
+    { label: '일정 넣기', click: () => mini.showPanel(tray, 'add/event') },
+    { label: '지출 적기', click: () => mini.showPanel(tray, 'add/expense') },
+    { label: '할 일 더하기', click: () => mini.showPanel(tray, 'add/todo') },
+    { label: '복사한 링크 저장', click: () => mini.showPanel(tray, 'add/link') },
+    { label: '휴대폰 사진 받기', click: () => mini.showPanel(tray, 'add/phone') },
+    { type: 'separator' },
+    { label: '웨딩캘린더 열기', click: () => showMain() },
+    { label: syncLine(), enabled: false },
+    { label: '지금 맞추기', enabled: pairing.info().paired, click: () => syncWin?.webContents.send('sync:now') },
+    { type: 'separator' },
+    { label: '박람회 일정', click: () => showMain('fairs') },
+    { label: '웨딩엑스포', click: () => void shell.openExternal(siteUrl('/', 'menu')) },
+    { label: '개발자의 다른 앱', click: () => void shell.openExternal(MORE_APPS_URL) },
+    { label: '인스타그램', click: () => void shell.openExternal(INSTAGRAM_URL) },
+    { type: 'separator' },
+    {
+      label: '종료',
+      click: () => {
+        quitting = true
+        app.quit()
+      }
+    }
+  ])
+}
+
 function buildTrayMenu(): void {
   if (!tray) return
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: '웨딩캘린더 열기', click: () => showMain() },
-      { label: syncLine(), enabled: false },
-      { type: 'separator' },
-      { label: '박람회 일정', click: () => showMain('fairs') },
-      { label: '대화', click: () => showMain('chat') },
-      { type: 'separator' },
-      { label: '웨딩엑스포', click: () => void shell.openExternal(siteUrl('/', 'menu')) },
-      { label: '개발자의 다른 앱', click: () => void shell.openExternal(MORE_APPS_URL) },
-      { label: '인스타그램', click: () => void shell.openExternal(INSTAGRAM_URL) },
-      { type: 'separator' },
-      {
-        label: '종료',
-        click: () => {
-          quitting = true
-          app.quit()
-        }
-      }
-    ])
-  )
-  tray.setToolTip(`웨딩캘린더 · ${syncLine()}`)
+  // 윈도우는 오른쪽 클릭에 메뉴가 저절로 뜬다 · 맥은 왼쪽 클릭을 빠른 패널로 쓰려고 직접 띄운다
+  if (process.platform !== 'darwin') tray.setContextMenu(trayMenu())
+  tray.setToolTip(`웨딩캘린더 · ${syncLine()}${unread ? ` · 안 읽은 대화 ${unread}` : ''}`)
+  if (process.platform === 'darwin') tray.setTitle(unread ? ` ${unread}` : '', { fontType: 'monospacedDigit' })
 }
 
 function createTray(): void {
   if (headless) return
   tray = new Tray(trayIcon())
-  tray.on('click', () => {
-    if (process.platform !== 'darwin') showMain()
+  // 아이콘 클릭 = 빠른 패널 (큰 창을 열지 않고 바로 씀) · 오른쪽 클릭 = 메뉴
+  tray.on('click', () => mini.togglePanel(tray))
+  tray.on('right-click', () => {
+    if (process.platform === 'darwin') tray?.popUpContextMenu(trayMenu())
   })
   tray.on('double-click', () => showMain())
   buildTrayMenu()
+}
+
+/** 안 읽은 대화 수 (상대가 보낸 대화·투표 중 내가 마지막으로 읽은 뒤의 것) → 트레이·독·화면 */
+function updateUnread(): void {
+  const me = store.st.dev
+  const readAt = Number(store.st.cols.profile.main?.f[`readAt.${me}`] ?? 0)
+  let n = 0
+  for (const col of ['chat', 'votes'] as const) {
+    for (const d of Object.values(store.st.cols[col])) {
+      if (d.f._del === true || d.f.by === me) continue
+      let t = 0
+      for (const m of Object.values(d.m)) if (m[1] !== me) t = Math.max(t, m[0])
+      const created = Math.min(...Object.values(d.m).map((m) => m[0]))
+      if (created > readAt && t > readAt) n++
+    }
+  }
+  if (n === unread) return
+  unread = n
+  if (process.platform === 'darwin') app.setBadgeCount(n)
+  buildTrayMenu()
+  toAll('chat:unread', n)
 }
 
 function buildAppMenu(): void {
@@ -244,7 +285,11 @@ function applyLoginItem(s: LocalSettings): void {
 }
 
 const toAll = (channel: string, ...args: unknown[]): void => {
-  for (const w of [mainWin, syncWin]) if (w && !w.isDestroyed()) w.webContents.send(channel, ...args)
+  for (const w of [mainWin, syncWin, ...ourWins]) if (w && !w.isDestroyed()) w.webContents.send(channel, ...args)
+}
+/** 화면 창들에만 (동기화 창 빼고) */
+const toScreens = (channel: string, ...args: unknown[]): void => {
+  for (const w of [mainWin, ...ourWins]) if (w && !w.isDestroyed()) w.webContents.send(channel, ...args)
 }
 
 function registerIpc(): void {
@@ -332,11 +377,34 @@ function registerIpc(): void {
     if (src) return shell.openPath(src)
   })
   handle('link:preview', (url: string) => linkPreview(url))
+  // 작은 창들
+  handle('mini:openChat', () => void mini.openChat())
+  handle('mini:panel', (tab?: string) => mini.showPanel(tray, typeof tab === 'string' ? tab : undefined))
+  handle('mini:hidePanel', () => mini.hidePanel())
+  handle('mini:pinPanel', (on: boolean) => mini.setPanelPinned(!!on))
+  handle('mini:chatOnTop', (on: boolean) => mini.setChatOnTop(!!on))
+  handle('app:showMain', (route?: string) => {
+    mini.hidePanel()
+    showMain(typeof route === 'string' ? route : undefined)
+  })
+  handle('app:clipboardText', async () => String(await clipboard.readText()).slice(0, 4000))
+  handle('chat:unread', () => unread)
+  handle('chat:typing', () => syncWin?.webContents.send('sync:typing'))
+  handle('sync:partnerTyping', () => toScreens('chat:typing', Date.now()))
+  handle('media:saveAs', async (photoId: string) => {
+    const ph = media.photo(String(photoId))
+    if (!ph?.sha) return null
+    const win = BrowserWindow.getFocusedWindow() ?? mainWin
+    const r = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('downloads'), String((ph as { name?: string }).name ?? `${ph.sha.slice(0, 8)}.${ph.ext}`)) })
+    if (r.canceled || !r.filePath) return null
+    copyFileSync(media.pathOf(ph), r.filePath)
+    return r.filePath
+  })
   handle('app:copy', (text: string) => clipboard.writeText(String(text)))
   handle('app:notify', (title: string, body: string, route?: string) => notify(String(title), String(body), route))
   // 사진
   handle('media:pick', async () => {
-    const r = await dialog.showOpenDialog(mainWin!, { title: '사진 고르기', properties: ['openFile', 'multiSelections'], filters: [{ name: '사진·PDF', extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'gif', 'pdf'] }] })
+    const r = await dialog.showOpenDialog((BrowserWindow.getFocusedWindow() ?? mainWin)!, { title: '사진 고르기', properties: ['openFile', 'multiSelections'], filters: [{ name: '사진·PDF', extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'gif', 'pdf'] }] })
     return r.canceled ? [] : r.filePaths
   })
   handle('media:open', (photoId: string) => {
@@ -371,7 +439,7 @@ function registerIpc(): void {
     return media.addData(a && a.f._del !== true ? String(album) : 'inbox', String(name), data)
   })
   handle('upload:setStatus', (s: import('@shared/api').UploadStatus) => {
-    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('upload:status', { phones: Number(s.phones) || 0, received: Number(s.received) || 0, message: s.message })
+    toScreens('upload:status', { phones: Number(s.phones) || 0, received: Number(s.received) || 0, message: s.message })
   })
   handle('sync:status', () => syncStatus)
   handle('sync:now', () => syncWin?.webContents.send('sync:now'))
@@ -390,7 +458,7 @@ function registerIpc(): void {
   })
   handle('sync:setStatus', (s: import('@shared/api').SyncStatus) => {
     syncStatus = { state: s.state, lastSync: s.lastSync ?? null, pendingFiles: Number(s.pendingFiles) || 0, deliveredUpTo: Number(s.deliveredUpTo) || 0, message: s.message }
-    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('sync:status', syncStatus)
+    toScreens('sync:status', syncStatus)
     buildTrayMenu()
   })
   handle('sync:partnerSeen', (dev: string) => pairing.partnerSeen(dev))
@@ -404,6 +472,7 @@ function registerIpc(): void {
 /** 상대에게서 새 메시지가 오면 PC 알림 (본 창을 보고 있지 않을 때) */
 function chatAlert(ops: Op[]): void {
   if (!store.local.chatAlerts) return
+  if (mini.chatFocused()) return
   if (mainWin && mainWin.isVisible() && mainWin.isFocused()) return
   const msgs = ops.filter((o) => o.col === 'chat' && o.k === 'text' && typeof o.v === 'string')
   const photos = ops.filter((o) => o.col === 'chat' && o.k === 'kind' && o.v === 'photo').length
@@ -496,9 +565,14 @@ app.whenReady().then(() => {
   alerts = new Alerts(store, notify)
   uploads = new Uploads(store, (ch, ...a) => toAll(ch, ...a))
   serveMedia(media)
+  mini = new MiniWindows(guardNavigation, (w) => {
+    ourWins.add(w)
+    w.on('closed', () => ourWins.delete(w))
+  })
   media.ready((ids) => toAll('media:ready', ids))
   store.onChange((ops: Op[], conflicts) => {
     toAll('db:change', { ops, conflicts })
+    if (ops.some((o) => o.col === 'chat' || o.col === 'votes' || (o.col === 'profile' && o.k.startsWith('readAt.')))) updateUnread()
     media.onOps(ops)
   })
   pairing.onChange((p) => {
@@ -510,6 +584,7 @@ app.whenReady().then(() => {
   createMainWindow()
   createSyncWindow()
   createTray()
+  updateUnread()
   applyLoginItem(store.local)
   runAutomation()
   setupUpdater()

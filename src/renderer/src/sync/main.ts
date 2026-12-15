@@ -62,6 +62,18 @@ async function start(): Promise<void> {
   const ops = j.action<JsonValue>('ops')
   const ack = j.action<JsonValue>('ack')
   const chunk = j.request('chunk')
+  const typing = j.action<JsonValue>('typing')
+  typing.onReceive = (c) => c.byteLength < 1024
+  typing.onMessage = async (raw, { peerId }) => {
+    if (j.verified.has(peerId) && (await verify(j.keys, raw)) !== undefined) void api.partnerTyping()
+  }
+  offTyping?.()
+  let lastTyping = 0
+  offTyping = api.onTypingOut(async () => {
+    if (!partner || Date.now() - lastTyping < 2500) return
+    lastTyping = Date.now()
+    await typing.send(await sign(j.keys, { at: lastTyping }), { target: partner.peerId })
+  })
   hello.onReceive = (c) => c.byteLength < 64 * 1024
   ack.onReceive = (c) => c.byteLength < 64 * 1024
   ops.onReceive = (c) => j.verified.has(c.peerId)
@@ -184,6 +196,7 @@ async function start(): Promise<void> {
 }
 
 let offLocal: (() => void) | null = null
+let offTyping: (() => void) | null = null
 let syncFiles: () => Promise<void> = async () => {}
 
 /** 상대가 받은 내 변경의 마지막 시각 (대화 「전달 대기」) */

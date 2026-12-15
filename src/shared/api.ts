@@ -20,6 +20,12 @@ export interface LocalSettings {
   onboarded: boolean
   /** 왼쪽 메뉴 마지막 화면 */
   lastRoute: string
+  /** 대화방 배경: 색 이름 또는 사진 id */
+  chatBg: string
+  /** 대화 창 항상 위 */
+  chatOnTop: boolean
+  /** 최근 쓴 이모티콘 */
+  recentEmoji: string
 }
 
 export const DEFAULT_LOCAL: LocalSettings = {
@@ -31,7 +37,10 @@ export const DEFAULT_LOCAL: LocalSettings = {
   chatAlerts: true,
   autoBackup: true,
   onboarded: false,
-  lastRoute: 'home'
+  lastRoute: 'home',
+  chatBg: 'plain',
+  chatOnTop: false,
+  recentEmoji: ''
 }
 
 export interface AppInfo {
@@ -151,6 +160,20 @@ export interface MainApi {
   syncStatus: () => Promise<SyncStatus>
   onSyncStatus: (cb: (s: SyncStatus) => void) => () => void
   syncNow: () => Promise<void>
+  // 작은 창 (큰 창 없이)
+  openChatWindow: () => Promise<void>
+  openPanel: (tab?: string) => Promise<void>
+  hidePanel: () => Promise<void>
+  pinPanel: (on: boolean) => Promise<void>
+  chatOnTop: (on: boolean) => Promise<void>
+  showMain: (route?: string) => Promise<void>
+  clipboardText: () => Promise<string>
+  // 대화
+  chatUnread: () => Promise<number>
+  onChatUnread: (cb: (n: number) => void) => () => void
+  typing: () => Promise<void>
+  onPartnerTyping: (cb: (at: number) => void) => () => void
+  mediaSaveAs: (photoId: string) => Promise<string | null>
   // 휴대폰 업로드
   uploadOpen: () => Promise<string>
   uploadClose: () => Promise<void>
@@ -176,6 +199,9 @@ export interface SyncApi {
   fileWrite: (sha: string, offset: number, data: Uint8Array, total: number) => Promise<'partial' | 'done' | 'bad'>
   notify: (title: string, body: string, route?: string) => Promise<void>
   log: (...a: unknown[]) => Promise<void>
+  // 상대 입력 중
+  onTypingOut: (cb: () => void) => () => void
+  partnerTyping: () => Promise<void>
   // 휴대폰 업로드 방
   onUploadActive: (cb: (secretHex: string | null) => void) => () => void
   uploadAlbums: () => Promise<{ id: string; name: string; type: string }[]>
