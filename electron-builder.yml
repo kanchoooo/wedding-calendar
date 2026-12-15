@@ -16,6 +16,7 @@ files:
   - out/**
   - package.json
   - '!**/*.map'
+  - '!out/renderer/upload-ref.html'
 extraResources:
   - from: resources/forms
     to: forms

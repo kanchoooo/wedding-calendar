@@ -44,3 +44,11 @@ export function stampKo(t: number): string {
   const h = d.getHours()
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`
 }
+
+/** 「으로/로」: 받침이 없거나 ㄹ 받침이면 「로」 */
+export function euro(word: string): string {
+  const last = word.charCodeAt(word.length - 1)
+  if (last < 0xac00 || last > 0xd7a3) return word + '로'
+  const b = (last - 0xac00) % 28
+  return word + (b === 0 || b === 8 ? '로' : '으로')
+}

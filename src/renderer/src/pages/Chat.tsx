@@ -5,7 +5,7 @@ import { db, useRows } from '@/store/db'
 import { me, partnerName, setProfile, useProfile } from '@/store/profile'
 import { Icon } from '@/common/icons'
 import { Empty, Modal, toast } from '@/common/ui'
-import { stampKo } from '@/common/format'
+import { josa, stampKo } from '@/common/format'
 import { go } from '@/app/router'
 import { useCheckItems } from './Checklist'
 import type { CommentRow } from '@/common/Comments'
@@ -92,7 +92,7 @@ export function Chat(): JSX.Element {
     <div className="chat">
       <div className="chat-list">
         {timeline.length === 0 && (
-          <Empty art={new URL('../assets/empty-chat.png', import.meta.url).href} title={`${partnerName(p)}와(과) 결혼 준비 이야기를 나눠요`} text="글·사진·링크를 보내고, 체크리스트 항목을 카드로 보내거나 드레스·날짜 투표를 할 수 있어요. 둘이 동시에 켜져 있지 않으면 다음에 켜질 때 전달돼요." />
+          <Empty art={new URL('../assets/empty-chat.png', import.meta.url).href} title={`${josa(partnerName(p), '과', '와')} 결혼 준비 이야기를 나눠요`} text="글·사진·링크를 보내고, 체크리스트 항목을 카드로 보내거나 드레스·날짜 투표를 할 수 있어요. 둘이 동시에 켜져 있지 않으면 다음에 켜질 때 전달돼요." />
         )}
         {timeline.map((x, i) => {
           const mine = x.by === db.dev

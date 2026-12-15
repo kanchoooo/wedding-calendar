@@ -75,7 +75,12 @@ const sync: SyncApi = {
   fileRead: call('sync:fileRead') as SyncApi['fileRead'],
   fileWrite: call('sync:fileWrite') as SyncApi['fileWrite'],
   notify: call('app:notify') as SyncApi['notify'],
-  log: call('sync:log') as SyncApi['log']
+  log: call('sync:log') as SyncApi['log'],
+  onUploadActive: (cb) => on('upload:active', cb),
+  uploadAlbums: call('upload:albums') as SyncApi['uploadAlbums'],
+  uploadAddAlbum: call('upload:addAlbum') as SyncApi['uploadAddAlbum'],
+  uploadPhoto: call('upload:photo') as SyncApi['uploadPhoto'],
+  uploadStatus: call('upload:setStatus') as SyncApi['uploadStatus']
 }
 
 contextBridge.exposeInMainWorld('api', api)

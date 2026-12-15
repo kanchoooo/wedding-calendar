@@ -17,6 +17,7 @@ import { join } from 'path'
  *  WC_NO_UPDATE=1        자동 업데이트 확인 안 함
  *  WC_PLAIN_SECRET=1     짝 비밀값을 키체인 대신 평문 파일로 (시험용)
  *  WC_FEED_DIR=경로      웨딩엑스포 데이터를 인터넷 대신 이 폴더에서 읽기
+ *  WC_PAGE=upload-ref    본 창에 휴대폰 업로드 참고 구현 쪽을 띄움 (시험 전용 · #뒤는 WC_ROUTE)
  */
 export const env = process.env
 
@@ -28,7 +29,7 @@ export function preloadPath(): string {
   return join(__dirname, '../preload/index.js')
 }
 
-export function loadRenderer(win: BrowserWindow, page: 'index' | 'sync', hash?: string): void {
+export function loadRenderer(win: BrowserWindow, page: 'index' | 'sync' | 'upload-ref', hash?: string): void {
   const devUrl = env.ELECTRON_RENDERER_URL
   if (devUrl) void win.loadURL(`${devUrl}/${page}.html${hash ? '#' + hash : ''}`)
   else void win.loadFile(join(__dirname, `../renderer/${page}.html`), hash ? { hash } : undefined)

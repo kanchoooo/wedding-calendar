@@ -4,7 +4,7 @@ import { db, useRow, useRows } from '@/store/db'
 import { me, partnerName, useProfile } from '@/store/profile'
 import { Icon } from '@/common/icons'
 import { Empty, Modal, Seg, Stars, TextField, toast } from '@/common/ui'
-import { commas, man, parseWon } from '@/common/format'
+import { commas, euro, man, parseWon } from "@/common/format"
 import { go } from '@/app/router'
 import type { AlbumRow, PhotoRow } from './Album'
 
@@ -159,7 +159,7 @@ function BoardView({ id }: { id: string }): JSX.Element {
     else patch.total = e.price ?? null
     await db.set('records', rid, patch)
     await db.set('boards', id, { chosen: e.eid })
-    toast(`${e.name}(으)로 정했어요. 확정 기록에서 계약 내용을 채워 주세요.`)
+    toast(`${euro(e.name ?? "")} 정했어요. 확정 기록에서 계약 내용을 채워 주세요.`)
     go('records/' + rid)
   }
   return (

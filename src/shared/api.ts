@@ -176,4 +176,10 @@ export interface SyncApi {
   fileWrite: (sha: string, offset: number, data: Uint8Array, total: number) => Promise<'partial' | 'done' | 'bad'>
   notify: (title: string, body: string, route?: string) => Promise<void>
   log: (...a: unknown[]) => Promise<void>
+  // 휴대폰 업로드 방
+  onUploadActive: (cb: (secretHex: string | null) => void) => () => void
+  uploadAlbums: () => Promise<{ id: string; name: string; type: string }[]>
+  uploadAddAlbum: (name: string, type: string) => Promise<void>
+  uploadPhoto: (album: string, name: string, data: Uint8Array) => Promise<string>
+  uploadStatus: (s: UploadStatus) => Promise<void>
 }

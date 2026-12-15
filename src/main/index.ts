@@ -2,7 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, she
 import { copyFileSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { Col, Json, Op } from '@shared/db'
-import { isCol } from '@shared/db'
+import { isCol, newId } from '@shared/db'
 import type { LocalSettings } from '@shared/api'
 import { INSTAGRAM_URL, MORE_APPS_URL, siteUrl } from '@shared/links'
 import { env, isHeadless, loadRenderer, preloadPath } from './env'
@@ -109,7 +109,7 @@ function createMainWindow(): void {
     if (env.WC_LOG === '1') console.log(`[renderer:${e.level}] ${e.message}`)
   })
   const hash = env.WC_ROUTE ?? undefined
-  loadRenderer(win, 'index', hash)
+  loadRenderer(win, env.WC_PAGE === 'upload-ref' && !app.isPackaged ? 'upload-ref' : 'index', hash)
   mainWin = win
 }
 
@@ -358,6 +358,21 @@ function registerIpc(): void {
   })
   handle('upload:open', () => uploads.open())
   handle('upload:close', () => uploads.close())
+  handle('upload:albums', () =>
+    Object.values(store.st.cols.albums)
+      .filter((d) => d.f._del !== true && !d.id.startsWith('rec-'))
+      .map((d) => ({ id: d.id, name: String(d.f.name ?? ''), type: String(d.f.type ?? 'etc') }))
+  )
+  handle('upload:addAlbum', (name: string, type: string) => {
+    store.set('albums', newId(), { name: String(name).slice(0, 40), type: String(type), visit: null })
+  })
+  handle('upload:photo', (album: string, name: string, data: Uint8Array) => {
+    const a = store.st.cols.albums[String(album)]
+    return media.addData(a && a.f._del !== true ? String(album) : 'inbox', String(name), data)
+  })
+  handle('upload:setStatus', (s: import('@shared/api').UploadStatus) => {
+    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('upload:status', { phones: Number(s.phones) || 0, received: Number(s.received) || 0, message: s.message })
+  })
   handle('sync:status', () => syncStatus)
   handle('sync:now', () => syncWin?.webContents.send('sync:now'))
   // 동기화 창 전용
@@ -367,11 +382,14 @@ function registerIpc(): void {
   handle('sync:ingest', (ops: unknown[]) => {
     if (!Array.isArray(ops)) return { applied: 0, gap: false }
     const r = store.ingest(ops.slice(0, 5000))
-    if (r.applied.length) media.onRemoteOps(r.applied)
+    if (r.applied.length) {
+      media.onRemoteOps(r.applied)
+      chatAlert(r.applied)
+    }
     return { applied: r.applied.length, gap: r.gap }
   })
   handle('sync:setStatus', (s: import('@shared/api').SyncStatus) => {
-    syncStatus = { state: s.state, lastSync: s.lastSync ?? null, pendingFiles: Number(s.pendingFiles) || 0, message: s.message }
+    syncStatus = { state: s.state, lastSync: s.lastSync ?? null, pendingFiles: Number(s.pendingFiles) || 0, deliveredUpTo: Number(s.deliveredUpTo) || 0, message: s.message }
     if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('sync:status', syncStatus)
     buildTrayMenu()
   })
@@ -381,6 +399,20 @@ function registerIpc(): void {
   handle('sync:fileRead', (sha: string, off: number, len: number) => media.readChunk(sha, off, len))
   handle('sync:fileWrite', (sha: string, off: number, data: Uint8Array, total: number) => media.writeChunk(sha, off, data, total))
   handle('sync:log', (...a: unknown[]) => console.log('[sync]', ...a))
+}
+
+/** 상대에게서 새 메시지가 오면 PC 알림 (본 창을 보고 있지 않을 때) */
+function chatAlert(ops: Op[]): void {
+  if (!store.local.chatAlerts) return
+  if (mainWin && mainWin.isVisible() && mainWin.isFocused()) return
+  const msgs = ops.filter((o) => o.col === 'chat' && o.k === 'text' && typeof o.v === 'string')
+  const photos = ops.filter((o) => o.col === 'chat' && o.k === 'kind' && o.v === 'photo').length
+  const votes = ops.filter((o) => o.col === 'votes' && o.k === 'q').length
+  if (!msgs.length && !photos && !votes) return
+  const who = Object.entries(store.st.cols.profile.main?.f ?? {}).find(([k]) => k.startsWith('who.') && k !== `who.${store.st.dev}`)?.[1] as { name?: string } | undefined
+  const name = who?.name || '상대'
+  const last = msgs.filter((o) => (o.v as string).trim()).pop()
+  notify(name, last ? String(last.v).slice(0, 80) : photos ? `사진 ${photos}장을 보냈어요` : '투표를 시작했어요', 'chat')
 }
 
 function relaunch(): void {

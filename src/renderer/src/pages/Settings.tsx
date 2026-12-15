@@ -7,9 +7,10 @@ import { pairLink } from '@shared/pair'
 import { appInfo, db, setLocal, useDbVersion, useLocal } from '@/store/db'
 import { me, partnerName, setProfile, useProfile } from '@/store/profile'
 import { SIDO } from '@/data/regions'
+import { BASE_ITEMS } from '@/data/checklist'
 import { Icon } from '@/common/icons'
 import { Seg, TextField, toast } from '@/common/ui'
-import { commas, parseWon, stampKo } from '@/common/format'
+import { commas, josa, parseWon, stampKo } from '@/common/format'
 import { ago } from '@/app/App'
 
 export function Settings({ rest }: { rest: string[] }): JSX.Element {
@@ -140,7 +141,7 @@ function Pair(): JSX.Element {
     <Section id="pair" title="커플 연결">
       <div className="pair-status">
         <span className={`sync-dot ${connected ? 'on' : 'wait'}`} />
-        <b>{connected ? `${partnerName(p)}와(과) 연결됨` : info.partnerDev ? `${partnerName(p)}를(을) 기다리는 중` : '상대가 코드를 넣기를 기다리는 중'}</b>
+        <b>{connected ? `${josa(partnerName(p), '과', '와')} 연결됨` : info.partnerDev ? `${josa(partnerName(p), '을', '를')} 기다리는 중` : '상대가 코드를 넣기를 기다리는 중'}</b>
         <span className="sub small">{sync?.lastSync ? `마지막으로 맞춤 ${ago(sync.lastSync)}` : ''}</span>
         {(sync?.pendingFiles ?? 0) > 0 && <span className="tag amber">사진 {sync!.pendingFiles}장 주고받는 중</span>}
         <div className="grow" />
@@ -314,11 +315,13 @@ function Conflicts(): JSX.Element | null {
   )
 }
 
+const FIELD_KO: Record<string, string> = { due: '마감일', status: '상태', memo: '메모', owner: '담당', title: '이름', name: '이름', date: '날짜', time: '시간', amount: '금액', paid: '냄', payer: '낸 사람', weddingDate: '결혼 날짜', weddingTime: '예식 시간', region: '지역', guests: '하객 수', budget: '총예산', meal: '식대', minGuests: '보증 인원', rental: '대관료', total: '총액', deposit: '계약금', balance: '잔금', balanceDate: '잔금일', attend: '참석', gift: '축의금', plan: '예산' }
+
 function describe(c: Conflict): string {
   const d = db.state.cols[c.col][c.id]?.f
-  const name = (d?.title ?? d?.name ?? '') as string
+  const name = ((d?.title ?? d?.name ?? (c.col === 'checklist' ? BASE_ITEMS.find((b) => b.id === c.id)?.title : '')) ?? '') as string
   const col: Record<string, string> = { checklist: '체크리스트', events: '일정', expenses: '가계부', records: '확정 기록', guests: '하객', albums: '앨범', profile: '결혼 정보', boards: '비교', links: '링크', budget: '가계부 분야', photos: '사진', dates: '날짜 후보', votes: '투표' }
-  return `${col[c.col] ?? c.col}${name ? ` · ${name}` : ''} · ${c.k}`
+  return `${col[c.col] ?? c.col}${name ? ` · ${name}` : ''} · ${FIELD_KO[c.k] ?? c.k}`
 }
 
 function show(v: Json): string {
