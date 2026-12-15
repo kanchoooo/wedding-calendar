@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "exceljs": "^4.4.0",
     "qrcode": "^1.5.4"
   },
   "allowScripts": {

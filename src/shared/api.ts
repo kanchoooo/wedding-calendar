@@ -66,6 +66,22 @@ export interface SyncStatus {
   lastSync: number | null
   /** 보낼 사진 수·받을 사진 수 */
   pendingFiles: number
+  /** 상대가 받은 내 변경의 마지막 시각 (대화 「전달 대기」 표시) */
+  deliveredUpTo?: number
+  message?: string
+}
+
+export type XlsxCell = string | number | boolean | null
+export interface XlsxSheet {
+  name: string
+  rows: XlsxCell[][]
+  widths?: number[]
+  money?: number[]
+}
+
+export interface UploadStatus {
+  phones: number
+  received: number
   message?: string
 }
 
@@ -94,6 +110,7 @@ export interface MainApi {
   // 이 PC 설정
   localGet: () => Promise<LocalSettings>
   localSet: (patch: Partial<LocalSettings>) => Promise<LocalSettings>
+  onLocalChange: (cb: (s: LocalSettings) => void) => () => void
   // 백업
   backupList: () => Promise<BackupInfo[]>
   backupNow: () => Promise<BackupInfo>
@@ -109,10 +126,16 @@ export interface MainApi {
   saveFile: (defaultName: string, data: string | Uint8Array, filters?: { name: string; extensions: string[] }[]) => Promise<string | null>
   printToPdf: (defaultName: string) => Promise<string | null>
   copyText: (text: string) => Promise<void>
+  formSave: (name: 'wedding-guestbook.xlsx' | 'wedding-tickets.pdf') => Promise<string | null>
+  formOpen: (name: 'wedding-guestbook.xlsx' | 'wedding-tickets.pdf') => Promise<void>
+  linkPreview: (url: string) => Promise<{ title: string; image: string | null; desc: string; site: string } | null>
+  xlsxExport: (defaultName: string, sheets: XlsxSheet[]) => Promise<string | null>
+  xlsxImport: () => Promise<{ name: string; rows: XlsxCell[][] }[] | null>
   notify: (title: string, body: string, route?: string) => Promise<void>
   onNavigate: (cb: (route: string) => void) => () => void
   // 사진
   mediaPick: () => Promise<string[]>
+  mediaOpen: (photoId: string) => Promise<void>
   mediaAdd: (albumId: string, paths: string[], slot?: string) => Promise<string[]>
   mediaAddData: (albumId: string, name: string, data: Uint8Array, slot?: string) => Promise<string>
   mediaUrl: (photoId: string, thumb?: boolean) => string
@@ -128,6 +151,10 @@ export interface MainApi {
   syncStatus: () => Promise<SyncStatus>
   onSyncStatus: (cb: (s: SyncStatus) => void) => () => void
   syncNow: () => Promise<void>
+  // 휴대폰 업로드
+  uploadOpen: () => Promise<string>
+  uploadClose: () => Promise<void>
+  onUploadStatus: (cb: (s: UploadStatus) => void) => () => void
 }
 
 /** 숨은 동기화 창이 쓰는 것 */

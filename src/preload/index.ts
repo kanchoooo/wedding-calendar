@@ -18,6 +18,7 @@ const api: MainApi = {
   privateSet: call('private:set') as MainApi['privateSet'],
   localGet: call('local:get') as MainApi['localGet'],
   localSet: call('local:set') as MainApi['localSet'],
+  onLocalChange: (cb) => on('local:change', cb),
   backupList: call('backup:list') as MainApi['backupList'],
   backupNow: call('backup:now') as MainApi['backupNow'],
   backupRestore: call('backup:restore') as MainApi['backupRestore'],
@@ -30,9 +31,15 @@ const api: MainApi = {
   saveFile: call('app:saveFile') as MainApi['saveFile'],
   printToPdf: call('app:printToPdf') as MainApi['printToPdf'],
   copyText: call('app:copy') as MainApi['copyText'],
+  formSave: call('forms:save') as MainApi['formSave'],
+  formOpen: call('forms:open') as MainApi['formOpen'],
+  linkPreview: call('link:preview') as MainApi['linkPreview'],
+  xlsxExport: call('xlsx:export') as MainApi['xlsxExport'],
+  xlsxImport: call('xlsx:import') as MainApi['xlsxImport'],
   notify: call('app:notify') as MainApi['notify'],
   onNavigate: (cb) => on('app:navigate', cb),
   mediaPick: call('media:pick') as MainApi['mediaPick'],
+  mediaOpen: call('media:open') as MainApi['mediaOpen'],
   mediaAdd: call('media:add') as MainApi['mediaAdd'],
   mediaAddData: call('media:addData') as MainApi['mediaAddData'],
   mediaUrl: (id, thumb) => `wcmedia://${thumb ? 'thumb' : 'photo'}/${encodeURIComponent(id)}`,
@@ -46,7 +53,10 @@ const api: MainApi = {
   onPairChange: (cb) => on('pair:change', cb),
   syncStatus: call('sync:status') as MainApi['syncStatus'],
   onSyncStatus: (cb) => on('sync:status', cb),
-  syncNow: call('sync:now') as MainApi['syncNow']
+  syncNow: call('sync:now') as MainApi['syncNow'],
+  uploadOpen: call('upload:open') as MainApi['uploadOpen'],
+  uploadClose: call('upload:close') as MainApi['uploadClose'],
+  onUploadStatus: (cb) => on('upload:status', cb)
 }
 
 const sync: SyncApi = {

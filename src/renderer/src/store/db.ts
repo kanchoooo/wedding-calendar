@@ -21,6 +21,11 @@ function emit(): void {
 
 export async function initDb(): Promise<void> {
   ;[st, info, local, priv] = await Promise.all([window.api.dbSnapshot(), window.api.info(), window.api.localGet(), window.api.privateGet()])
+  window.api.onLocalChange((s) => {
+    local = s
+    localVer++
+    for (const fn of localSubs) fn()
+  })
   window.api.onDbChange(({ ops, conflicts }) => {
     for (const op of ops) applyOp(st, op)
     st.conflicts = conflicts

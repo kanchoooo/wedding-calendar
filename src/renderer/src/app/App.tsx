@@ -1,10 +1,11 @@
 import { useEffect, useState, type JSX } from 'react'
 import type { PairInfo, SyncStatus } from '@shared/api'
 import { Icon } from '@/common/icons'
-import { getLocal, setLocal } from '@/store/db'
+import { getLocal, setLocal, useLocal } from '@/store/db'
 import { go, useRoute } from './router'
 import { MENU_BOTTOM, MENU_TOP, PAGE_TITLE } from './menu'
 import { Pages } from './Pages'
+import { ToastHost } from '@/common/ui'
 
 export function App(): JSX.Element {
   const [page, rest] = useRoute()
@@ -29,8 +30,15 @@ export function App(): JSX.Element {
     if (page && page !== getLocal().lastRoute && page !== 'onboarding') void setLocal({ lastRoute: page })
   }, [page])
 
-  const onboarding = !getLocal().onboarded
-  if (onboarding || page === 'onboarding') return <Pages page="onboarding" rest={[]} />
+  const local = useLocal()
+  const onboarding = !local.onboarded
+  if (onboarding || page === 'onboarding')
+    return (
+      <>
+        <Pages page="onboarding" rest={[]} />
+        <ToastHost />
+      </>
+    )
 
   return (
     <div className="shell">
@@ -82,6 +90,7 @@ export function App(): JSX.Element {
           <Pages page={page} rest={rest} />
         </div>
       </main>
+      <ToastHost />
     </div>
   )
 }

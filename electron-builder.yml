@@ -16,6 +16,10 @@ files:
   - out/**
   - package.json
   - '!**/*.map'
+extraResources:
+  - from: resources/forms
+    to: forms
+    filter: ['*.xlsx', '*.pdf']
 protocols:
   - name: WeddingCalendar
     schemes: [weddingcalendar]

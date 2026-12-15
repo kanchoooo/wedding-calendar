@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, shell, Tray } from 'electron'
-import { readFileSync, writeFileSync } from 'fs'
+import { copyFileSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { Col, Json, Op } from '@shared/db'
 import { isCol } from '@shared/db'
@@ -14,6 +14,9 @@ import { Feeds } from './feeds'
 import { Media, registerMediaScheme, serveMedia } from './media'
 import { Pairing } from './pairing'
 import { Alerts } from './alerts'
+import { Uploads } from './uploads'
+import { linkPreview } from './linkpreview'
+import { exportXlsx, importXlsx, type Sheet } from './xlsx'
 
 // ───────── 시험용 별도 프로필 ─────────
 const profile = env.WC_PROFILE ?? null
@@ -51,6 +54,7 @@ let feeds: Feeds
 let media: Media
 let pairing: Pairing
 let alerts: Alerts
+let uploads: Uploads
 let syncStatus: import('@shared/api').SyncStatus = { state: 'off', lastSync: null, pendingFiles: 0 }
 const startHidden = process.argv.includes('--hidden') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin)
 const live = new Set<Notification>()
@@ -247,7 +251,7 @@ function registerIpc(): void {
   const handle = (ch: string, fn: (...a: any[]) => unknown): void => {
     ipcMain.handle(ch, (_e, ...args) => fn(...args))
   }
-  handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dev: store.st.dev, userData: app.getPath('userData'), profile, today: env.WC_TODAY ?? null }))
+  handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dev: store.st.dev, userData: app.getPath('userData'), profile, today: env.WC_TODAY || null }))
   // 기록
   handle('db:snapshot', () => store.st)
   handle('db:set', (col: Col, id: string, patch: Record<string, Json>) => {
@@ -264,6 +268,7 @@ function registerIpc(): void {
   handle('local:set', (patch: Partial<LocalSettings>) => {
     const s = store.localSet(patch)
     if ('openAtLogin' in patch) applyLoginItem(s)
+    toAll('local:change', s)
     return s
   })
   // 백업
@@ -307,12 +312,36 @@ function registerIpc(): void {
     writeFileSync(r.filePath, pdf)
     return r.filePath
   })
+  handle('xlsx:export', (name: string, sheets: Sheet[]) => exportXlsx(mainWin, String(name), Array.isArray(sheets) ? sheets : []))
+  handle('xlsx:import', () => importXlsx(mainWin))
+  // 축의대 양식 (웨딩엑스포 사본 · resources/forms)
+  const formPath = (name: string): string | null => {
+    if (!['wedding-guestbook.xlsx', 'wedding-tickets.pdf'].includes(name)) return null
+    return app.isPackaged ? join(process.resourcesPath, 'forms', name) : join(app.getAppPath(), 'resources', 'forms', name)
+  }
+  handle('forms:save', async (name: string) => {
+    const src = formPath(String(name))
+    if (!src) return null
+    const r = await dialog.showSaveDialog(mainWin!, { defaultPath: join(app.getPath('downloads'), name === 'wedding-tickets.pdf' ? '식권·주차권 인쇄 양식.pdf' : '축의금 장부.xlsx') })
+    if (r.canceled || !r.filePath) return null
+    copyFileSync(src, r.filePath)
+    return r.filePath
+  })
+  handle('forms:open', (name: string) => {
+    const src = formPath(String(name))
+    if (src) return shell.openPath(src)
+  })
+  handle('link:preview', (url: string) => linkPreview(url))
   handle('app:copy', (text: string) => clipboard.writeText(String(text)))
   handle('app:notify', (title: string, body: string, route?: string) => notify(String(title), String(body), route))
   // 사진
   handle('media:pick', async () => {
     const r = await dialog.showOpenDialog(mainWin!, { title: '사진 고르기', properties: ['openFile', 'multiSelections'], filters: [{ name: '사진·PDF', extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'gif', 'pdf'] }] })
     return r.canceled ? [] : r.filePaths
+  })
+  handle('media:open', (photoId: string) => {
+    const ph = media.photo(String(photoId))
+    if (ph?.sha) return shell.openPath(media.pathOf(ph))
   })
   handle('media:add', (albumId: string, paths: string[], slot?: string) => media.addFiles(albumId, paths, slot))
   handle('media:addData', (albumId: string, name: string, data: Uint8Array, slot?: string) => media.addData(albumId, name, data, slot))
@@ -327,6 +356,8 @@ function registerIpc(): void {
     pendingLink = null
     return l
   })
+  handle('upload:open', () => uploads.open())
+  handle('upload:close', () => uploads.close())
   handle('sync:status', () => syncStatus)
   handle('sync:now', () => syncWin?.webContents.send('sync:now'))
   // 동기화 창 전용
@@ -431,6 +462,7 @@ app.whenReady().then(() => {
   media = new Media(store, userData)
   pairing = new Pairing(store)
   alerts = new Alerts(store, notify)
+  uploads = new Uploads(store, (ch, ...a) => toAll(ch, ...a))
   serveMedia(media)
   media.ready((ids) => toAll('media:ready', ids))
   store.onChange((ops: Op[], conflicts) => {

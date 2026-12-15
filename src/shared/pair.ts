@@ -53,3 +53,16 @@ export function pairCodeToSecret(input: string): string | null {
 export function pairLink(code: string): string {
   return `weddingcalendar://pair#${code}`
 }
+
+/** 휴대폰 업로드 코드: 「WCU1-」 + 업로드 비밀값 base64url 43자 (QR 주소의 # 뒤) */
+export function secretToUploadCode(hex: string): string {
+  return 'WCU1-' + b64url(hexToBytes(hex))
+}
+
+export function uploadCodeToSecret(input: string): string | null {
+  const m = /WCU1-([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/.exec(String(input).trim().slice(0, 2000))
+  if (!m) return null
+  const bytes = unb64url(m[1])
+  if (!bytes || bytes.length !== 32) return null
+  return bytes.map((b) => b.toString(16).padStart(2, '0')).join('')
+}
