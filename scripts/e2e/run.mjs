@@ -233,7 +233,11 @@ try {
   const last = petLines[petLines.length - 1] ?? ''
   const px = petLines.map((l) => Number(/partner=([\d.]+)/.exec(l)?.[1] ?? 'NaN'))
   check(petLines.some((l) => /online=true/.test(l)), '상대 캐릭터가 연결된 상대를 따라 움직임')
-  check(px.some((x) => Math.abs(x - 0.4) <= 0.03), `상대 캐릭터 위치가 맞춰짐 (A 가 0.40 으로 보냄 → B 화면 상대 ${px.filter((x) => !isNaN(x)).sort((a, b) => Math.abs(a - 0.4) - Math.abs(b - 0.4))[0]?.toFixed(2)})`)
+  // A 캐릭터는 0.40 에 간 뒤 혼자 돌아다닐 수 있다 → 「잠든 뒤(멈춘 자리)」 A 의 실제 자리와 B 화면의 상대 자리를 견준다
+  const aMe = A.lines.filter((l) => l.includes('[e2e] pet me=')).map((l) => Number(/me=([\d.]+)/.exec(l)?.[1] ?? 'NaN')).filter((x) => !isNaN(x))
+  const aLast = aMe[aMe.length - 1]
+  const bLast = px.filter((x) => !isNaN(x)).slice(-1)[0]
+  check(aLast !== undefined && bLast !== undefined && Math.abs(aLast - bLast) <= 0.03, `상대 캐릭터 위치가 맞춰짐 (A 캐릭터가 멈춘 자리 ${aLast?.toFixed(2)} → B 화면 상대 ${bLast?.toFixed(2)})`)
   check(/heartsIn=[1-9]/.test(last), 'A 가 보낸 하트가 B 화면에 날아옴')
   check(/partner=[\d.]+\/sleep/.test(last), 'A 캐릭터가 자면 B 화면에서도 잠')
   await B1.stop()

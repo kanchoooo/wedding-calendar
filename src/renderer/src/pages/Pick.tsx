@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type JSX } from 'react'
 import { addDays } from '@shared/date'
 import { newId, type Json } from '@shared/db'
-import { db, todayYmd, useRow, useRows } from '@/store/db'
+import { db, todayYmd, useLocal, useRow, useRows } from '@/store/db'
 import { me, partnerName, useProfile, type Profile } from '@/store/profile'
 import { catOf, COMMON_FIELDS, normCat, PICK_CATS, STATUS_KO, type PickCat, type PickField, type VendorStatus } from '@/data/pick'
 import { pickFairs, useFairs } from '@/data/feeds'
@@ -41,6 +41,7 @@ interface LinkRow {
   item?: string | null
   by?: string
   memo?: string
+  star?: boolean
 }
 
 const isVendor = (a: { id: string }): boolean => !a.id.startsWith('rec-')
@@ -100,7 +101,10 @@ export function Pick({ rest }: { rest: string[] }): JSX.Element {
           )}
         </div>
       </aside>
-      <div className="pick-main">{vid ? <VendorView id={vid} cat={catOf(cat)} /> : <CategoryView cat={catOf(cat)} vendors={vendors.filter((v) => normCat(v.type) === cat)} photos={photos} links={links} />}</div>
+      <div className="pick-main">
+        <ClipLink vendor={vid ?? null} />
+        {vid ? <VendorView id={vid} cat={catOf(cat)} /> : <CategoryView cat={catOf(cat)} vendors={vendors.filter((v) => normCat(v.type) === cat)} photos={photos} links={links} />}
+      </div>
       {grouping && <GroupByTime ids={grouping} onClose={() => setGrouping(null)} />}
       {phone && <PhoneUpload onClose={() => setPhone(false)} />}
       {loose && <LooseLinks links={looseLinks} vendors={vendors} onClose={() => setLoose(false)} />}
@@ -496,8 +500,8 @@ function VendorView({ id, cat: cat0 }: { id: string; cat: PickCat }): JSX.Elemen
             <h4 style={{ fontSize: 14, marginBottom: 10 }}>링크 {links.length}</h4>
             <LinkAdder vendor={id} />
             <div className="vlinks">
-              {links.map((l) => (
-                <div key={l.id} className="vlink">
+              {[...links].sort((a, b) => Number(!!b.star) - Number(!!a.star)).map((l) => (
+                <div key={l.id} className={`vlink${l.star ? ' star' : ''}`}>
                   <button className="vlink-main" onClick={() => l.url && void window.api.openExternal(l.url)}>
                     {l.image ? <img src={l.image} alt="" onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} /> : <span className="vlink-ph">{(l.site ?? '').slice(0, 1).toUpperCase()}</span>}
                     <span className="grow" style={{ minWidth: 0 }}>
@@ -510,9 +514,13 @@ function VendorView({ id, cat: cat0 }: { id: string; cat: PickCat }): JSX.Elemen
                       </span>
                     </span>
                   </button>
+                  <button className={`btn ghost icon vlink-star${l.star ? ' on' : ''}`} title={l.star ? '중요 표시 빼기' : '중요한 링크로 위에 두기'} onClick={() => void db.set('links', l.id, { star: !l.star })}>
+                    <Icon name="heart" size={14} />
+                  </button>
                   <button className="btn ghost icon" title="빼기" onClick={() => void db.remove('links', l.id)}>
                     <Icon name="close" size={14} />
                   </button>
+                  <TextField className="input vlink-memo" value={l.memo ?? ''} placeholder="한 줄 메모 (예: 식대 7만 원 후기)" onSave={(v) => void db.set('links', l.id, { memo: v.trim().slice(0, 200) })} />
                 </div>
               ))}
             </div>
@@ -655,6 +663,54 @@ function LinkAdder({ vendor }: { vendor: string }): JSX.Element {
       />
       <button className="btn" disabled={busy || !url.trim()} onClick={() => void save(url)}>
         {busy ? '읽는 중' : '저장'}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * 복사해 둔 링크 알림 (기획서 3-11 「클립보드 링크 감지」 · 정하기 화면에서만 · 설정에서 끔)
+ * 창으로 돌아왔을 때 클립보드에 아직 저장 안 한 http 주소가 있으면 위에 한 줄로 묻는다. 한 번 넘긴 주소는 다시 묻지 않는다.
+ */
+const seenClips = new Set<string>()
+function ClipLink({ vendor }: { vendor: string | null }): JSX.Element | null {
+  const local = useLocal()
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!local.clipLinks) return
+    const check = async (): Promise<void> => {
+      const t = (await window.api.clipboardText()).trim()
+      const u = /^https?:\/\/\S+$/.test(t) ? t : null
+      if (!u || seenClips.has(u) || db.rows<LinkRow>('links').some((l) => l.url && sameUrl(l.url, u))) return setUrl(null)
+      setUrl(u)
+    }
+    void check()
+    window.addEventListener('focus', check)
+    return () => window.removeEventListener('focus', check)
+  }, [local.clipLinks])
+  if (!url || !local.clipLinks) return null
+  const done = (): void => {
+    seenClips.add(url)
+    setUrl(null)
+  }
+  const vname = vendor ? db.row<Vendor>('albums', vendor)?.name : null
+  return (
+    <div className="clip-bar">
+      <Icon name="link" size={15} />
+      <span className="grow ellipsis">
+        복사한 링크가 있어요 <span className="muted">{url}</span>
+      </span>
+      <button
+        className="btn small primary"
+        onClick={() => {
+          done()
+          void addLink(vendor, url).then(() => toast(vname ? `「${vname}」에 저장했어요` : '「분류 안 한 링크」에 저장했어요. 나중에 업체를 골라요'))
+        }}
+      >
+        {vname ? `「${vname.slice(0, 12)}」에 저장` : '저장해 두기'}
+      </button>
+      <button className="btn small ghost" onClick={done}>
+        괜찮아요
       </button>
     </div>
   )

@@ -5,11 +5,13 @@ import { env, isHeadless, loadRenderer, preloadPath } from './env'
  * 큰 창을 열지 않고 쓰는 작은 창들 (사용자 요청 2026-12-15)
  *  - 빠른 패널: 트레이 아이콘을 누르면 아이콘 옆에 뜨는 작은 창 (오늘 · 대화 · 빠른 기록) · 다른 곳을 누르면 숨음
  *  - 대화 창: 대화만 따로 띄우는 창 (항상 위 고정 선택)
+ *  - D-day 위젯: 바탕화면 작은 창 (D-day · 오늘 할 일 하나 · 다음 결제일 · 상대 새 소식 점 · 기획서 3-17)
  * 둘 다 같은 화면 코드(index.html)를 #mini/… 로 연다.
  */
 export class MiniWindows {
   panel: BrowserWindow | null = null
   chat: BrowserWindow | null = null
+  widget: BrowserWindow | null = null
   private panelPinned = false
   private lastHide = 0
 
@@ -142,5 +144,59 @@ export class MiniWindows {
 
   chatFocused(): boolean {
     return !!this.chat && !this.chat.isDestroyed() && this.chat.isVisible() && this.chat.isFocused()
+  }
+
+  // ───── D-day 위젯 ─────
+  setWidget(on: boolean, onTop: boolean, pos: string, onMove: (pos: string) => void): void {
+    if (!on) {
+      if (this.widget && !this.widget.isDestroyed()) this.widget.close()
+      this.widget = null
+      return
+    }
+    if (this.widget && !this.widget.isDestroyed()) {
+      this.widget.setAlwaysOnTop(onTop, 'floating')
+      return
+    }
+    const W = 250
+    const H = 168
+    const wa = screen.getPrimaryDisplay().workArea
+    const [px, py] = pos.split(',').map(Number)
+    const inside = Number.isFinite(px) && Number.isFinite(py) && screen.getAllDisplays().some((d) => px >= d.workArea.x && py >= d.workArea.y && px < d.workArea.x + d.workArea.width - 40 && py < d.workArea.y + d.workArea.height - 40)
+    const win = this.make(
+      {
+        width: W,
+        height: H,
+        x: inside ? px : wa.x + wa.width - W - 24,
+        y: inside ? py : wa.y + 24,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        resizable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        skipTaskbar: true,
+        hasShadow: false,
+        alwaysOnTop: onTop,
+        title: '웨딩캘린더 D-day'
+      },
+      'mini/widget'
+    )
+    win.once('ready-to-show', () => {
+      if (!isHeadless()) win.showInactive()
+    })
+    let t: NodeJS.Timeout | null = null
+    win.on('moved', () => {
+      if (t) clearTimeout(t)
+      t = setTimeout(() => {
+        if (win.isDestroyed()) return
+        const [x, y] = win.getPosition()
+        onMove(`${x},${y}`)
+      }, 300)
+    })
+    win.on('closed', () => {
+      if (this.widget === win) this.widget = null
+    })
+    this.widget = win
   }
 }

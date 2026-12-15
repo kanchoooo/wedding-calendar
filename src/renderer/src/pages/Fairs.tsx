@@ -24,11 +24,13 @@ export function Fairs(): JSX.Element {
   const [region, setRegion] = useState<string>(p.region ?? '')
   const [kind, setKind] = useState<FairKind | ''>('')
   const [from, to]: [Ymd, Ymd] = when === 'weekend' ? weekendOf(today) : when === 'month' ? [today, monthEnd(today)] : [today, addDays(today, 120)]
+  // 내 동네(서울 구 · 경기 시) 박람회를 먼저
+  const near = (f: Fair): number => (region && region === p.region && p.area && f.sub_region === p.area ? 0 : 1)
   const list = all
     .filter((f) => f.date_start && (f.date_end ?? f.date_start) >= from && f.date_start <= to)
     .filter((f) => !region || inRegion(f, region))
     .filter((f) => !kind || f.kind === kind)
-    .sort((a, b) => spanDays(a) - spanDays(b) || (a.date_start! < b.date_start! ? -1 : 1))
+    .sort((a, b) => near(a) - near(b) || spanDays(a) - spanDays(b) || (a.date_start! < b.date_start! ? -1 : 1))
   const short = list.filter((f) => spanDays(f) <= 14)
   const long = list.filter((f) => spanDays(f) > 14)
   return (

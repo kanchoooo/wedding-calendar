@@ -9,7 +9,7 @@ import { env, isHeadless, loadRenderer, preloadPath } from './env'
 import { trayIcon } from './icons'
 import { DbStore } from './store'
 import { Backups } from './backup'
-import { setupUpdater } from './updater'
+import { installUpdate, setupUpdater, updateReady } from './updater'
 import { Feeds } from './feeds'
 import { Media, registerMediaScheme, serveMedia } from './media'
 import { Pairing } from './pairing'
@@ -188,6 +188,13 @@ function ago(t: number): string {
   return `${Math.round(h / 24)}일 전`
 }
 
+/** 바탕화면 D-day 위젯 (설정·트레이에서 켜고 끔 · 옮긴 자리는 기억) */
+function applyWidget(): void {
+  const l = store.local
+  if (headless && env.WC_WIDGET !== '1') return
+  mini.setWidget(l.widgetOn && l.onboarded, l.widgetOnTop, l.widgetPos, (pos) => store.localSet({ widgetPos: pos }))
+}
+
 function trayMenu(): Menu {
   return Menu.buildFromTemplate([
     { label: '빠른 패널', click: () => mini.showPanel(tray, 'today') },
@@ -206,6 +213,16 @@ function trayMenu(): Menu {
       click: (item) => {
         const s = store.localSet({ petsOn: item.checked, petsAuto: false })
         pets.set(s.petsOn && s.onboarded)
+        toAll('local:change', s)
+      }
+    },
+    {
+      label: 'D-day 위젯',
+      type: 'checkbox',
+      checked: store.local.widgetOn,
+      click: (item) => {
+        const s = store.localSet({ widgetOn: item.checked })
+        applyWidget()
         toAll('local:change', s)
       }
     },
@@ -331,6 +348,10 @@ function registerIpc(): void {
       pets.set(s.petsOn && s.onboarded)
       buildTrayMenu()
     }
+    if ('widgetOn' in patch || 'widgetOnTop' in patch || 'onboarded' in patch) {
+      applyWidget()
+      buildTrayMenu()
+    }
     toAll('local:change', s)
     return s
   })
@@ -400,12 +421,21 @@ function registerIpc(): void {
   handle('mini:panel', (tab?: string) => mini.showPanel(tray, typeof tab === 'string' ? tab : undefined))
   handle('mini:hidePanel', () => mini.hidePanel())
   handle('mini:pinPanel', (on: boolean) => mini.setPanelPinned(!!on))
+  handle('mini:closeWidget', () => {
+    const s = store.localSet({ widgetOn: false })
+    applyWidget()
+    buildTrayMenu()
+    toAll('local:change', s)
+  })
   handle('mini:chatOnTop', (on: boolean) => mini.setChatOnTop(!!on))
   handle('app:showMain', (route?: string) => {
     mini.hidePanel()
     showMain(typeof route === 'string' ? route : undefined)
   })
-  handle('app:clipboardText', async () => String(await clipboard.readText()).slice(0, 4000))
+  handle('update:status', () => updateReady())
+  handle('update:install', () => installUpdate())
+  // 시험(숨은 창)에서는 실제 클립보드 대신 WC_CLIP 을 돌려준다 (사용자 클립보드를 건드리지 않게)
+  handle('app:clipboardText', async () => (headless ? (env.WC_CLIP ?? '') : String(await clipboard.readText()).slice(0, 4000)))
   handle('chat:unread', () => unread)
   handle('chat:typing', () => syncWin?.webContents.send('sync:typing'))
   handle('sync:partnerTyping', () => toScreens('chat:typing', Date.now()))
@@ -624,9 +654,19 @@ app.whenReady().then(() => {
   createTray()
   updateUnread()
   if (store.local.petsOn && store.local.onboarded && env.WC_NO_PETS !== '1') pets.show()
+  applyWidget()
   applyLoginItem(store.local)
   runAutomation()
-  setupUpdater()
+  setupUpdater(
+    (v) => {
+      toAll('update:ready', v)
+      notify('웨딩캘린더', `새 버전 ${v}을 받았어요. 다시 시작하면 바뀌어요.`, 'settings')
+    },
+    () => {
+      quitting = true
+      store.saveNow()
+    }
+  )
   backups.daily()
   setInterval(() => backups.daily(), 3 * 60 * 60 * 1000)
   alerts.start()

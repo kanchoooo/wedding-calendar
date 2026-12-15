@@ -3,6 +3,7 @@ import type { FeedName } from '@shared/api'
 import { addDays, weekday, type Ymd } from '@shared/date'
 import { siteUrl, type UtmPlace } from '@shared/links'
 import type { FairKind } from './checklist'
+import { db } from '@/store/db'
 
 // ───── 웨딩엑스포 데이터 (main 이 받아 둔 것 · 처음 판은 견본) ─────
 export interface Fair {
@@ -117,6 +118,8 @@ export interface FairQuery {
   to: Ymd
   kinds?: FairKind[]
   region?: string | null
+  /** 동네: 내 지역 안에서 먼저 */
+  area?: string | null
   limit?: number
   /** 한 달짜리 상시 박람회도 넣을까 (기본: 2주 넘는 것은 뒤로) */
   long?: boolean
@@ -161,7 +164,10 @@ export function pickFairs(all: Fair[], q: FairQuery): Fair[] {
   const mine = q.region ? hit.filter((f) => inRegion(f, q.region)) : []
   const rest = hit.filter((f) => !mine.includes(f))
   const by = (a: Fair, b: Fair): number => (a.date_start! < b.date_start! ? -1 : a.date_start! > b.date_start! ? 1 : spanDays(a) - spanDays(b))
-  let list = [...mine.sort(by), ...rest.sort(by)]
+  // 같은 동네(서울 구 · 경기 시)를 내 지역 안에서 먼저
+  const area = q.area !== undefined ? q.area : (db.row<{ area?: string | null }>('profile', 'main')?.area ?? null)
+  const near = (f: Fair): number => (area && f.sub_region === area ? 0 : 1)
+  let list = [...mine.sort((a, b) => near(a) - near(b) || by(a, b)), ...rest.sort(by)]
   const n = q.limit ?? 3
   if (q.place) {
     const seen = shownToday()

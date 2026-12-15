@@ -19,6 +19,8 @@ import { join } from 'path'
  *  WC_NO_UPDATE=1        자동 업데이트 확인 안 함
  *  WC_PLAIN_SECRET=1     짝 비밀값을 키체인 대신 평문 파일로 (시험용)
  *  WC_FEED_DIR=경로      웨딩엑스포 데이터를 인터넷 대신 이 폴더에서 읽기
+ *  WC_CLIP=글         숨은 창 시험에서 클립보드 대신 이 글을 읽음
+ *  WC_UPDATE_URL=주소  자동 업데이트를 깃허브 대신 이 주소(generic)에서 확인 (시험)
  *  WC_PAGE=upload-ref    본 창에 휴대폰 업로드 참고 구현 쪽을 띄움 (시험 전용 · #뒤는 WC_ROUTE)
  */
 export const env = process.env

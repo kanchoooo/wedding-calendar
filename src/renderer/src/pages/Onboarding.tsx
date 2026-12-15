@@ -3,7 +3,7 @@ import { addMonths, fmtLong, fmtMonth, isYmd, monthStart } from '@shared/date'
 import type { Json } from '@shared/db'
 import { db, setLocal, todayYmd } from '@/store/db'
 import { getProfile, me, type Person } from '@/store/profile'
-import { SIDO } from '@/data/regions'
+import { AREAS, areaLabel, SIDO } from '@/data/regions'
 import { parseWon, commas } from '@/common/format'
 import { Icon } from '@/common/icons'
 import APP_ICON from '@/assets/app-icon.png'
@@ -20,6 +20,7 @@ export function Onboarding(): JSX.Element {
   const [date, setDate] = useState(isYmd(p0.weddingDate) ? p0.weddingDate : '')
   const [month, setMonth] = useState(p0.approxMonth ?? addMonths(monthStart(today), 10).slice(0, 7))
   const [region, setRegion] = useState(p0.region ?? '')
+  const [area, setArea] = useState(p0.area ?? '')
   const [guests, setGuests] = useState(p0.guests ? String(p0.guests) : '')
   const [budget, setBudget] = useState(p0.budget ? commas(p0.budget / 10000) : '')
   const [done, setDone] = useState<Record<string, boolean>>({})
@@ -41,6 +42,7 @@ export function Onboarding(): JSX.Element {
       patch.approxMonth = month
     }
     if (region) patch.region = region
+    if (region && area) patch.area = area
     const g = parseInt(guests.replace(/\D/g, ''), 10)
     if (g > 0) patch.guests = g
     const b = parseWon(budget)
@@ -137,12 +139,24 @@ export function Onboarding(): JSX.Element {
           <div className="grid3">
             <div className="field">
               <label>지역</label>
-              <select className="select" value={region} onChange={(e) => setRegion(e.target.value)}>
-                <option value="">고르기</option>
-                {SIDO.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
+              <div className="row" style={{ gap: 6 }}>
+                <select className="select grow" value={region} onChange={(e) => (setRegion(e.target.value), setArea(''))}>
+                  <option value="">고르기</option>
+                  {SIDO.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                {AREAS[region as keyof typeof AREAS] && (
+                  <select className="select grow" value={area} onChange={(e) => setArea(e.target.value)}>
+                    <option value="">{region === '서울' ? '구' : '시·군'}</option>
+                    {AREAS[region as keyof typeof AREAS]!.map((a) => (
+                      <option key={a} value={a}>
+                        {areaLabel(region, a)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
             <div className="field">
               <label>예상 하객 수</label>

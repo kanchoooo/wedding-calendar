@@ -84,6 +84,7 @@ export function App(): JSX.Element {
         <header className="topbar">
           <h1>{PAGE_TITLE[page] ?? ''}</h1>
           <div className="spacer" />
+          <UpdatePill />
           <button className={`btn ghost small pet-toggle${local.petsOn ? ' on-pin' : ''}`} title={local.petsOn ? '바탕화면 캐릭터 숨기기' : '바탕화면 캐릭터 띄우기'} onClick={() => void setLocal({ petsOn: !local.petsOn, petsAuto: false })}>
             <Icon name="paw" size={15} /> {local.petsOn ? '캐릭터 켬' : '캐릭터 끔'}
           </button>
@@ -136,4 +137,19 @@ export function ago(t: number): string {
   const h = Math.round(m / 60)
   if (h < 24) return `${h}시간 전`
   return `${Math.round(h / 24)}일 전`
+}
+
+/** 새 버전을 받아 두었으면 위쪽에 작게: 누르면 다시 시작하며 설치 (트레이 상주 앱이라 꺼질 일이 드묾) */
+function UpdatePill(): JSX.Element | null {
+  const [v, setV] = useState<string | null>(null)
+  useEffect(() => {
+    void window.api.updateStatus().then(setV)
+    return window.api.onUpdateReady(setV)
+  }, [])
+  if (!v) return null
+  return (
+    <button className="btn small update-pill" title="저장한 것은 그대로 있어요" onClick={() => void window.api.updateInstall()}>
+      새 버전 {v} · 다시 시작
+    </button>
+  )
 }

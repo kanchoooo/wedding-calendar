@@ -4,7 +4,7 @@ import { candidates, topPicks } from '@shared/kcal'
 import { newId } from '@shared/db'
 import { createdBy, type Col } from '@shared/db'
 import { db, setLocal, todayYmd, useDbVersion, useLocal, useRows } from '@/store/db'
-import { checkItems, hasDate, nowTodo, partnerName, progress, refDate, setProfile, useProfile, type CheckItem } from '@/store/profile'
+import { checkItems, hasDate, me, nowTodo, partner, partnerName, progress, refDate, setProfile, useProfile, type CheckItem } from '@/store/profile'
 import { useFairs, useFaq, pickFairs, weekendOf, type FaqItem } from '@/data/feeds'
 import { toast } from '@/common/ui'
 import type { FairKind } from '@/data/checklist'
@@ -13,6 +13,7 @@ import { FaqList } from '@/common/FaqView'
 import { Icon } from '@/common/icons'
 import { josa, man } from "@/common/format"
 import { go } from '@/app/router'
+import { BragCard } from './BragCard'
 import { StatusDot } from './Checklist'
 
 export function Home(): JSX.Element {
@@ -31,15 +32,21 @@ function DatedHome(): JSX.Element {
   const prog = progress(items)
   const wd = refDate(p, today)
   const days = diffDays(wd, today)
+  const [brag, setBrag] = useState(false)
+  const names = me(p)?.name && partner(p)?.name ? `${me(p)!.name} & ${partner(p)!.name}` : ''
 
   return (
     <div className="page">
+      {brag && <BragCard wd={wd} today={today} done={prog.done} total={prog.total} names={names} onClose={() => setBrag(false)} />}
       <div className="home-top">
         <div className="card pad dday-card">
           {hasDate(p) ? (
             <>
               <div className="dday">{dday(wd, today)}</div>
               <div className="sub">{fmtLong(wd)}{p.weddingTime ? ` ${p.weddingTime}` : ''}</div>
+              <button className="linkbtn small brag-link" onClick={() => setBrag(true)}>
+                자랑 카드 만들기
+              </button>
             </>
           ) : (
             <>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import type { SyncStatus, UploadStatus } from '@shared/api'
-import { addDays, dday, fmtShort, isYmd, type Ymd } from '@shared/date'
+import { addDays, dday, fmtLong, fmtShort, isYmd, type Ymd } from '@shared/date'
 import { newId } from '@shared/db'
 import QRCode from 'qrcode'
 import { db, setLocal, todayYmd, useLocal, useRows } from '@/store/db'
@@ -38,7 +38,9 @@ export function Mini({ rest }: { rest: string[] }): JSX.Element {
     )
   return (
     <>
-      {rest[0] === 'chat' ? (
+      {rest[0] === 'widget' ? (
+        <Widget />
+      ) : rest[0] === 'chat' ? (
         <div className="mini-chat">
           <div className="mini-drag" />
           <ChatRoom compact />
@@ -48,6 +50,69 @@ export function Mini({ rest }: { rest: string[] }): JSX.Element {
       )}
       <ToastHost />
     </>
+  )
+}
+
+/**
+ * 바탕화면 D-day 위젯 (기획서 3-17): D-day · 오늘 할 일 하나 · 다음 결제일 · 상대 새 소식 점
+ * 끌어서 옮기고, 누르면 그 화면을 본 창으로 연다. 날짜 미정이면 「결혼 날짜 고르기」 한 줄만.
+ */
+function Widget(): JSX.Element {
+  const p = useProfile()
+  const today = todayYmd()
+  const over = useRows('checklist')
+  const items = useMemo(() => checkItems(p, over as never), [p, over])
+  const exps = useRows<{ title?: string; due?: string; amount?: number; paid?: boolean }>('expenses')
+  const [unread, setUnread] = useState(0)
+  useEffect(() => {
+    document.body.classList.add('widget-body')
+    void window.api.chatUnread().then(setUnread)
+    return window.api.onChatUnread(setUnread)
+  }, [])
+  const dated = hasDate(p)
+  const todo = dated ? nowTodo(items, today, 1, true)[0] : undefined
+  const pay = exps.filter((x) => isYmd(x.due) && !x.paid && x.due! >= today).sort((a, b) => (a.due! < b.due! ? -1 : 1))[0]
+  const open = (route: string): void => void window.api.showMain(route)
+  return (
+    <div className="widget">
+      <div className="widget-top">
+        <button className="widget-dday" onClick={() => open('home')}>
+          {dated ? dday(refDate(p, today), today) : '날짜 미정'}
+        </button>
+        <span className="grow" />
+        {unread > 0 && (
+          <button className="widget-new" title="상대가 보낸 새 메시지" onClick={() => void window.api.openChatWindow()}>
+            새 소식 {unread}
+          </button>
+        )}
+        <button className="widget-x" title="위젯 닫기 (설정·트레이에서 다시 켤 수 있어요)" onClick={() => void window.api.closeWidget()}>
+          <Icon name="close" size={12} />
+        </button>
+      </div>
+      {dated ? (
+        <>
+          <span className="widget-date">{fmtLong(refDate(p, today))}</span>
+          {todo && (
+            <button className="widget-line" onClick={() => open('checklist/' + todo.id)}>
+              <span className="widget-k">할 일</span>
+              <span className="ellipsis">{todo.title}</span>
+            </button>
+          )}
+          {pay && (
+            <button className="widget-line" onClick={() => open('budget')}>
+              <span className="widget-k">결제</span>
+              <span className="ellipsis">
+                {fmtShort(pay.due!)} {pay.title} {pay.amount ? man(pay.amount) : ''}
+              </span>
+            </button>
+          )}
+        </>
+      ) : (
+        <button className="widget-line" onClick={() => open('wedding-date')}>
+          <span className="ellipsis">결혼 날짜를 같이 골라 봐요</span>
+        </button>
+      )}
+    </div>
   )
 }
 

@@ -32,6 +32,13 @@ export interface LocalSettings {
   petsAuto: boolean
   /** 캐릭터 키(px) */
   petSize: number
+  /** 정하기 화면에서 복사해 둔 링크를 저장할지 묻기 */
+  clipLinks: boolean
+  /** 바탕화면 D-day 위젯 */
+  widgetOn: boolean
+  widgetOnTop: boolean
+  /** 위젯 자리 「x,y」 */
+  widgetPos: string
 }
 
 export const DEFAULT_LOCAL: LocalSettings = {
@@ -49,7 +56,11 @@ export const DEFAULT_LOCAL: LocalSettings = {
   recentEmoji: '',
   petsOn: false,
   petsAuto: true,
-  petSize: 120
+  petSize: 120,
+  clipLinks: true,
+  widgetOn: false,
+  widgetOnTop: false,
+  widgetPos: ''
 }
 
 export interface AppInfo {
@@ -189,6 +200,12 @@ export interface MainApi {
   chatOnTop: (on: boolean) => Promise<void>
   showMain: (route?: string) => Promise<void>
   clipboardText: () => Promise<string>
+  /** 받아 둔 새 버전 (없으면 null) */
+  updateStatus: () => Promise<string | null>
+  closeWidget: () => Promise<void>
+  /** 다시 시작하며 새 버전 설치 */
+  updateInstall: () => Promise<void>
+  onUpdateReady: (cb: (version: string) => void) => () => void
   // 대화
   chatUnread: () => Promise<number>
   onChatUnread: (cb: (n: number) => void) => () => void

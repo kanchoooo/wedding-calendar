@@ -2,7 +2,7 @@
 // 파일 고르기·저장 창은 WC_TEST_DIR 로 우회 (src/main/dialogs.ts). 커플 동기화는 npm run e2e 가 따로 본다.
 // 사용법: node scripts/e2e/features.mjs   → test-output/features/ (화면 · 결과 · 저장된 파일)
 import { spawn, execSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
@@ -36,10 +36,11 @@ const SCRIPT = `
     await click('신부', '.seg button')
     await click('아직 몰라요', '.chip')
     await type($('.onb select'), '서울')
+    await type($$('.onb select')[1], '송파구')
     await click('나중에 연결할게요')
     await sleep(1200)
     const p = (await rows('profile'))[0] || {}
-    check('처음 설정이 저장됨 (이름·지역)', p['who.' + (await api.info()).dev]?.name === '지민' && p.region === '서울', JSON.stringify({ region: p.region }))
+    check('처음 설정이 저장됨 (이름·지역·동네)', p['who.' + (await api.info()).dev]?.name === '지민' && p.region === '서울' && p.area === '송파구', JSON.stringify({ region: p.region, area: p.area }))
     check('날짜 미정이면 결혼 날짜 고르기로 감', location.hash.includes('wedding-date'), location.hash)
     const l = await api.localGet()
     check('혼자 쓸 때 캐릭터는 기본으로 꺼짐', l.petsOn === false)
@@ -75,6 +76,14 @@ const SCRIPT = `
   await step('날짜 정한 뒤 대시보드', async () => {
     await go('home', 1200)
     await snap('대시보드-날짜정함')
+    await click('자랑 카드 만들기')
+    await sleep(1500)
+    const cv = $('.brag-canvas')
+    check('자랑 카드 그림이 그려짐', !!cv && cv.toDataURL().length > 50000)
+    await snap('자랑카드')
+    await click('그림으로 저장')
+    await sleep(800)
+    await clickEl($('.modal .btn.ghost.icon'))
     check('날짜를 정하면 「지금 할 일」과 D-day 가 보임', document.body.innerText.includes('지금 할 일') && /D-\\d+/.test(document.body.innerText))
   })
 
@@ -155,6 +164,19 @@ const SCRIPT = `
     await click('저장', '.vbody button')
     await sleep(800)
     check('같은 링크는 다시 안 들어감', (await rows('links')).filter((l) => l.vendor === vid).length === 1)
+    await clickEl($('.vlink-star'))
+    const memo = $('.vlink-memo')
+    await type(memo, '식대 후기')
+    await blur(memo)
+    const l1 = (await rows('links')).find((l) => l.vendor === vid)
+    check('링크 중요 표시·한 줄 메모', l1.star === true && l1.memo === '식대 후기', JSON.stringify({ star: l1.star, memo: l1.memo }))
+    const bar = await waitFor(() => $('.clip-bar'), 3000)
+    check('복사해 둔 링크를 저장할지 물음', !!bar)
+    if (bar) {
+      await clickEl(bar.querySelector('.btn.primary'))
+      await waitFor(async () => (await rows('links')).some((l) => (l.url || '').includes('example-clip')), 6000)
+      check('복사한 링크를 지금 업체에 저장', (await rows('links')).some((l) => (l.url || '').includes('example-clip') && l.vendor === vid))
+    }
     await snap('정하기-업체')
     // 두 번째 업체(내용 없음) → 카드에서 바로 지워짐
     await go('pick/hall', 900)
@@ -367,7 +389,7 @@ const lib = readFileSync('scripts/e2e/features-lib.js', 'utf8')
 writeFileSync(join(root, 'eval.js'), lib + '\n' + SCRIPT)
 const p = spawn(electron, ['out/main/index.js'], {
   stdio: ['ignore', 'pipe', 'pipe'],
-  env: { ...process.env, WC_USERDATA: join(root, 'ud'), WC_HEADLESS: '1', WC_NO_UPDATE: '1', WC_NO_SYNC: '1', WC_NO_PETS: '1', WC_PLAIN_SECRET: '1', WC_EVAL: join(root, 'eval.js'), WC_EVAL_DELAY: '1500', WC_SHOT_DIR: root, WC_TEST_DIR: files, WC_LOG: '1', WC_SIZE: '1280x820' }
+  env: { ...process.env, WC_USERDATA: join(root, 'ud'), WC_HEADLESS: '1', WC_NO_UPDATE: '1', WC_NO_SYNC: '1', WC_NO_PETS: '1', WC_PLAIN_SECRET: '1', WC_EVAL: join(root, 'eval.js'), WC_EVAL_DELAY: '1500', WC_SHOT_DIR: root, WC_TEST_DIR: files, WC_CLIP: 'https://example.com/example-clip', WC_LOG: '1', WC_SIZE: '1280x820' }
 })
 let out = ''
 const lines = []
@@ -384,12 +406,16 @@ const on = (b) => {
 p.stdout.on('data', on)
 p.stderr.on('data', on)
 setTimeout(() => p.kill(), 300000).unref()
+let fails0 = 0
 p.on('exit', () => {
   const ics = join(files, '웨딩캘린더.ics')
   const hasIcs = existsSync(ics) && readFileSync(ics, 'utf8').includes('BEGIN:VEVENT')
   console.log(`[check] ${hasIcs ? 'ok' : 'FAIL'} 달력 파일(.ics) 저장`)
+  const png = (readdirSync(files).find((f) => f.endsWith('.png')))
+  console.log(`[check] ${png ? 'ok' : 'FAIL'} 자랑 카드 그림 저장${png ? ': ' + png : ''}`)
+  if (!png) fails0++
   for (const f of ['웨딩캘린더 가계부.xlsx', '웨딩캘린더 하객 명단.xlsx']) console.log(`[check] ${existsSync(join(files, f)) ? 'ok' : 'FAIL'} 엑셀 저장: ${f}`)
-  const fails = lines.filter((l) => /\[check\] FAIL/.test(l)).length + (hasIcs ? 0 : 1)
+  const fails = lines.filter((l) => /\[check\] FAIL/.test(l)).length + (hasIcs ? 0 : 1) + fails0
   console.log(fails ? `\n✗ ${fails}개 실패 · 화면 ${root}` : `\n✓ 모두 통과 · 화면 ${root}`)
   process.exit(fails ? 1 : 0)
 })

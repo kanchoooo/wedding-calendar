@@ -6,7 +6,7 @@ import { INSTAGRAM_URL, MORE_APPS_URL, PRIVACY_URL, siteUrl } from '@shared/link
 import { pairLink } from '@shared/pair'
 import { appInfo, db, setLocal, useDbVersion, useLocal } from '@/store/db'
 import { me, partnerName, setProfile, useProfile } from '@/store/profile'
-import { SIDO } from '@/data/regions'
+import { AREAS, areaLabel, SIDO } from '@/data/regions'
 import { BASE_ITEMS } from '@/data/checklist'
 import { Icon } from '@/common/icons'
 import { Seg, TextField, toast } from '@/common/ui'
@@ -64,12 +64,24 @@ function Wedding(): JSX.Element {
           </>
         )}
         <label>지역</label>
-        <select className="select" style={{ width: 180 }} value={p.region ?? ''} onChange={(e) => void setProfile({ region: e.target.value || null })}>
-          <option value="">고르기</option>
-          {SIDO.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
+        <div className="row">
+          <select className="select" style={{ width: 180 }} value={p.region ?? ''} onChange={(e) => void setProfile({ region: e.target.value || null, area: null })}>
+            <option value="">고르기</option>
+            {SIDO.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          {AREAS[p.region as keyof typeof AREAS] && (
+            <select className="select" style={{ width: 150 }} value={p.area ?? ''} onChange={(e) => void setProfile({ area: e.target.value || null })}>
+              <option value="">{p.region === '서울' ? '구 (선택)' : '시·군 (선택)'}</option>
+              {AREAS[p.region as keyof typeof AREAS]!.map((a) => (
+                <option key={a} value={a}>
+                  {areaLabel(p.region, a)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
         <label>예상 하객 수</label>
         <TextField className="input num" value={p.guests ? String(p.guests) : ''} onSave={(v) => void setProfile({ guests: parseInt(v.replace(/\D/g, ''), 10) || null })} />
         <label>총예산</label>
@@ -211,7 +223,7 @@ function CodeBox({ code: c0 }: { code: string | null }): JSX.Element {
 
 function ThisPc(): JSX.Element {
   const l = useLocal()
-  const row = (k: 'openAtLogin' | 'closeToTray' | 'eventAlerts' | 'chatAlerts' | 'calendarFairs' | 'homeFairsCollapsed', label: string, hint?: string): JSX.Element => (
+  const row = (k: 'openAtLogin' | 'closeToTray' | 'eventAlerts' | 'chatAlerts' | 'calendarFairs' | 'homeFairsCollapsed' | 'clipLinks' | 'widgetOn' | 'widgetOnTop', label: string, hint?: string): JSX.Element => (
     <label className="toggle-row">
       <input type="checkbox" checked={l[k]} onChange={(e) => void setLocal({ [k]: e.target.checked })} />
       <span className="grow">
@@ -224,10 +236,13 @@ function ThisPc(): JSX.Element {
     <Section title="이 PC">
       {row('openAtLogin', '컴퓨터를 켜면 자동으로 시작', '트레이에 조용히 켜져 있어야 상대와 바로 맞출 수 있어요')}
       {row('closeToTray', '창을 닫아도 트레이에 남기')}
+      {row('widgetOn', '바탕화면에 D-day 위젯 두기', 'D-day · 오늘 할 일 · 다음 결제일을 작은 창으로 보여 줘요. 끌어서 옮길 수 있어요')}
+      {l.widgetOn && row('widgetOnTop', 'D-day 위젯을 다른 창보다 위에')}
       {row('eventAlerts', '일정·결제일 알림 (전날 저녁·당일 아침)')}
       {row('chatAlerts', '새 메시지 알림')}
       {row('calendarFairs', '달력에 박람회 옅게 보기')}
       {row('homeFairsCollapsed', '홈의 박람회 칸 접기')}
+      {row('clipLinks', '복사해 둔 링크를 정하기에 저장할지 묻기', '정하기 화면으로 돌아왔을 때 아직 저장 안 한 링크가 복사돼 있으면 한 줄로 물어요')}
     </Section>
   )
 }

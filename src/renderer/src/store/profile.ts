@@ -10,6 +10,8 @@ export interface Profile {
   approxMonth?: string | null
   weddingTime?: string | null
   region?: string | null
+  /** 동네(서울 구 · 경기 시) · 박람회를 가까운 순으로 보여 줄 때 씀 */
+  area?: string | null
   guests?: number | null
   budget?: number | null
   /** 기기마다 사람: who.<기기 id> = { name, role } */

@@ -3680,3 +3680,160 @@ body.pet-body #root {
 .bud-top.four .stat .num {
   font-size: 22px;
 }
+
+.clip-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.clip-bar .muted {
+  margin-left: 6px;
+}
+.vlink {
+  flex-wrap: wrap;
+}
+.vlink-memo {
+  flex: 1 0 100%;
+  height: 28px;
+  font-size: 12.5px;
+  margin: 2px 0 2px 0;
+  background: transparent;
+  border-color: transparent;
+}
+.vlink-memo:hover,
+.vlink-memo:focus {
+  border-color: var(--line);
+  background: var(--card);
+}
+.vlink.star {
+  background: var(--accent-soft);
+}
+.vlink-star {
+  color: var(--text-3);
+}
+.vlink-star.on {
+  color: var(--accent);
+}
+.vlink-star.on svg path {
+  fill: currentColor;
+}
+
+.update-pill {
+  background: var(--sage-soft, #e8f1ea);
+  color: var(--sage, #3f7a52);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+/* ───── 바탕화면 D-day 위젯 ───── */
+body.widget-body,
+body.widget-body #root {
+  background: transparent !important;
+}
+.widget {
+  position: fixed;
+  inset: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(255, 252, 248, 0.94);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 16px rgba(60, 40, 30, 0.14);
+  -webkit-app-region: drag;
+  user-select: none;
+  overflow: hidden;
+}
+.widget button {
+  -webkit-app-region: no-drag;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+.widget-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.widget .widget-dday {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  line-height: 1.1;
+}
+.widget .widget-new {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff !important;
+  background: var(--accent) !important;
+  padding: 3px 8px !important;
+  border-radius: 999px;
+}
+.widget .widget-x {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text-3) !important;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.widget:hover .widget-x {
+  opacity: 1;
+}
+.widget .widget-x:hover {
+  background: rgba(0, 0, 0, 0.06) !important;
+}
+.widget-date {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-bottom: 4px;
+}
+.widget .widget-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  padding: 4px 6px !important;
+  margin: 0 -6px !important;
+  border-radius: 8px;
+}
+.widget .widget-line:hover {
+  background: rgba(0, 0, 0, 0.05) !important;
+}
+.widget-k {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+
+.brag-link {
+  margin-top: 4px;
+  display: inline-block;
+}
+.brag {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.brag-canvas {
+  width: 300px;
+  height: 375px;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
