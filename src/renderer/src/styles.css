@@ -2889,3 +2889,8 @@ body.mini-body {
   background: var(--accent-soft);
   border-color: #efd3d8;
 }
+
+.brand-mark.img {
+  background: none;
+  object-fit: contain;
+}

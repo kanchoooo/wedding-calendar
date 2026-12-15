@@ -146,6 +146,7 @@ export function Records({ rest }: { rest: string[] }): JSX.Element {
       ) : (
         <div className="card">
           <div className="empty">
+            <img src={new URL('../assets/empty-records.png', import.meta.url).href} alt="" />
             <b>아직 확정한 것이 없어요</b>
             <span>웨딩홀부터 계약하면 여기에 적어 주세요. 계약서 사진도 같이 넣어 둘 수 있어요.</span>
             <button className="btn primary" onClick={() => setAdding(true)}>

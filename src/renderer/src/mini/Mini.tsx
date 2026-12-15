@@ -10,6 +10,7 @@ import { ensureCats } from '@/data/budget'
 import { pickFairs, useFairs, weekendOf } from '@/data/feeds'
 import { FairLines } from '@/common/FairBox'
 import { Icon } from '@/common/icons'
+import APP_ICON from '@/assets/app-icon.png'
 import { Seg, ToastHost, toast } from '@/common/ui'
 import { man, parseWon, stampKo } from '@/common/format'
 import { ChatRoom, Avatar, type Msg } from '@/chat/ChatRoom'
@@ -74,9 +75,7 @@ function Panel({ tab, sub }: { tab: string; sub?: string }): JSX.Element {
   return (
     <div className="panel">
       <div className="panel-head">
-        <div className="brand-mark" style={{ width: 28, height: 28, borderRadius: 8 }}>
-          <Icon name="calendar" size={15} />
-        </div>
+        <img className="brand-mark img" src={APP_ICON} alt="" style={{ width: 28, height: 28, borderRadius: 8 }} />
         <div className="grow">
           <b>{hasDate(p) ? dday(wd, today) : '웨딩캘린더'}</b>
           <span className="small muted" style={{ marginLeft: 8 }}>

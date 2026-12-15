@@ -225,6 +225,7 @@ export function ChatRoom({ compact = false }: { compact?: boolean }): JSX.Elemen
               <span>찾는 대화가 없어요</span>
             ) : (
               <>
+                <img src={new URL('../assets/empty-chat.png', import.meta.url).href} alt="" style={{ width: 150, height: 150, borderRadius: 20 }} />
                 <b>{josa(partnerName(p), '과', '와')} 결혼 준비 이야기를 나눠요</b>
                 <span>글·사진·링크·이모티콘을 보내고, 체크리스트 항목을 카드로 보내거나 투표를 할 수 있어요. 사진은 붙여 넣거나 끌어다 놓아도 돼요.</span>
               </>

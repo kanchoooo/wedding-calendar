@@ -6,6 +6,7 @@ import { getProfile, me, type Person } from '@/store/profile'
 import { SIDO } from '@/data/regions'
 import { parseWon, commas } from '@/common/format'
 import { Icon } from '@/common/icons'
+import APP_ICON from '@/assets/app-icon.png'
 import { go } from '@/app/router'
 import { toast } from '@/common/ui'
 
@@ -72,9 +73,7 @@ export function Onboarding(): JSX.Element {
       <div className="onb-drag" />
       <div className="onb-card card">
         <div className="onb-head">
-          <div className="brand-mark" style={{ width: 40, height: 40, borderRadius: 12 }}>
-            <Icon name="calendar" size={22} />
-          </div>
+          <img className="brand-mark img" src={APP_ICON} alt="" style={{ width: 40, height: 40, borderRadius: 12 }} />
           <div>
             <h1>웨딩캘린더를 시작해요</h1>
             <p className="sub">몇 가지만 정하면 남은 기간에 맞춰 할 일과 일정을 만들어 드려요. 나중에 언제든 바꿀 수 있어요.</p>

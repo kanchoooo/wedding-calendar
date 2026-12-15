@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
 import type { PairInfo, SyncStatus } from '@shared/api'
 import { Icon } from '@/common/icons'
+import APP_ICON from '@/assets/app-icon.png'
 import { getLocal, setLocal, useLocal } from '@/store/db'
 import { go, useRoute } from './router'
 import { MENU_BOTTOM, MENU_TOP, PAGE_TITLE } from './menu'
@@ -51,9 +52,7 @@ export function App(): JSX.Element {
       <aside className="side">
         <div className="side-top" />
         <div className="brand">
-          <div className="brand-mark">
-            <Icon name="calendar" size={17} />
-          </div>
+          <img className="brand-mark img" src={APP_ICON} alt="" />
           <div>
             <b>웨딩캘린더</b>
             <small>둘이 함께 쓰는 결혼 준비</small>
