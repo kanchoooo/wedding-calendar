@@ -3,6 +3,7 @@
 바닥맞춤(1)이면 칸마다 같은 높이 캔버스에 발을 바닥에 맞춰 놓는다(걷기 애니메이션이 흔들리지 않게)."""
 import sys, os
 import numpy as np
+from scipy import ndimage
 from PIL import Image
 
 src, cols, rows, out, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], int(sys.argv[5])
@@ -25,8 +26,18 @@ for j in range(rows):
     for i in range(cols):
         x0, x1 = W * i // cols, W * (i + 1) // cols
         y0, y1 = H * j // rows, H * (j + 1) // rows
-        c = rgba[y0:y1, x0:x1]
+        c = rgba[y0:y1, x0:x1].copy()
         al = c[..., 3] > 24
+        # 옆 칸 그림이 넘어온 조각 버리기: 칸 경계에 닿은 덩어리 중 가장 큰 덩어리의 25% 보다 작은 것
+        lab, n = ndimage.label(ndimage.binary_dilation(al, iterations=3))
+        if n > 1:
+            sizes = ndimage.sum(al, lab, range(1, n + 1))
+            big = sizes.max()
+            edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+            for k in range(1, n + 1):
+                if (k in edge and sizes[k - 1] < big * 0.25) or sizes[k - 1] < big * 0.004:
+                    c[lab == k] = 0
+            al = c[..., 3] > 24
         ys, xs = np.where(al)
         if not len(ys):
             continue

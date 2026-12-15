@@ -214,7 +214,7 @@ function MonthGrid({ month, today, byDay, onAdd }: { month: Ymd; today: Ymd; byD
             <div className="mc-h">
               <span className={`dn${hol || w === 0 ? ' red' : w === 6 ? ' blue' : ''}`}>{parts(d)[2]}</span>
               {isSon(d) && <i className="sondot" title="손없는날" />}
-              {hol && <span className="hol ellipsis">{hol}</span>}
+              {hol && <span className="mc-hol ellipsis">{hol}</span>}
               <button className="mc-add" onClick={() => onAdd(d)} aria-label="일정 넣기">
                 <Icon name="plus" size={13} />
               </button>

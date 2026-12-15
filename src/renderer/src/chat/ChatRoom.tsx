@@ -326,7 +326,7 @@ export function Avatar({ dev, p, size = 32 }: { dev: string | null; p: Profile; 
   return photo ? (
     <img className="avatar" src={window.api.mediaUrl(photo, true)} alt="" style={{ width: size, height: size }} />
   ) : (
-    <span className={`avatar ph${mine ? ' me' : ''}`} style={{ width: size, height: size, fontSize: size * 0.42 }}>
+    <span className={`avatar avatar-ph${mine ? ' me' : ''}`} style={{ width: size, height: size, fontSize: size * 0.42 }}>
       {name.slice(0, 1)}
     </span>
   )
@@ -547,7 +547,7 @@ function Composer({
   const local = useLocal()
   const [text, setText] = useState('')
   const [emoji, setEmoji] = useState(false)
-  const [tab, setTab] = useState('stk:animal')
+  const [tab, setTab] = useState('stk:couple')
   const ta = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (replyTo) ta.current?.focus()

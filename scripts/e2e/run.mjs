@@ -94,6 +94,12 @@ const A_SCRIPT = `
   log('A unread ' + (await api.chatUnread()))
   await api.openChatWindow(); await api.openPanel('today'); await sleep(2500)
   log('A mini windows opened')
+  // 화면 캐릭터: 내 캐릭터를 왼쪽(0.15)으로 보내고 하트 · 잠자기 → B 화면의 상대 캐릭터가 따라 하는지
+  await sleep(1500)
+  api.testPet('goto:0.40'); await sleep(10000)
+  api.testPet('heart'); await sleep(2500)
+  api.testPet('sleep'); await sleep(3500)
+  log('A pet acted')
   location.hash = 'chat'; await sleep(1500); await shot('A-chat')
   // B 가 꺼지기를 기다렸다가 오프라인 변경
   if (!(await waitFor(async () => (await syncState()) !== 'connected', 90000))) return log('FAIL B never left')
@@ -221,6 +227,15 @@ try {
   check(/A unread [1-9]/.test(A.lines.join('\n')), '안 읽은 대화 수가 셈해짐')
   check(!A.lines.some((l) => /\[mini:(error|3)\]/.test(l)), '대화 창·빠른 패널이 오류 없이 열림')
   await B1.wait(/\[e2e\] B phase1 ok/, 60000)
+  await A.wait(/\[e2e\] A pet acted/, 60000, 'A 캐릭터 행동')
+  await new Promise((r) => setTimeout(r, 1500))
+  const petLines = B1.lines.filter((l) => l.includes('[e2e] pet '))
+  const last = petLines[petLines.length - 1] ?? ''
+  const px = petLines.map((l) => Number(/partner=([\d.]+)/.exec(l)?.[1] ?? 'NaN'))
+  check(petLines.some((l) => /online=true/.test(l)), '상대 캐릭터가 연결된 상대를 따라 움직임')
+  check(px.some((x) => Math.abs(x - 0.4) <= 0.03), `상대 캐릭터 위치가 맞춰짐 (A 가 0.40 으로 보냄 → B 화면 상대 ${px.filter((x) => !isNaN(x)).sort((a, b) => Math.abs(a - 0.4) - Math.abs(b - 0.4))[0]?.toFixed(2)})`)
+  check(/heartsIn=[1-9]/.test(last), 'A 가 보낸 하트가 B 화면에 날아옴')
+  check(/partner=[\d.]+\/sleep/.test(last), 'A 캐릭터가 자면 B 화면에서도 잠')
   await B1.stop()
   await A.wait(/\[e2e\] A offline edits/, 120000, 'A 오프라인 변경')
   const B2 = launch('B2', udB, B_OFFLINE, { WC_NO_SYNC: '1' })

@@ -175,7 +175,7 @@ export function Budget({ rest }: { rest: string[] }): JSX.Element {
               <thead>
                 <tr>
                   <th style={{ width: 28 }} />
-                  <th>항목</th>
+                  <th className="wrap">항목</th>
                   <th>분야</th>
                   <th>구분</th>
                   <th className="r">금액</th>
@@ -198,7 +198,7 @@ export function Budget({ rest }: { rest: string[] }): JSX.Element {
                         {x.paid && <Icon name="check" size={14} />}
                       </button>
                     </td>
-                    <td>
+                    <td className="wrap">
                       {x.title}
                       {x.discount ? <span className="tag sage" style={{ marginLeft: 6 }}>할인 {man(x.discount)}</span> : null}
                       {x.service ? <span className="tag blue" style={{ marginLeft: 6 }}>서비스</span> : null}

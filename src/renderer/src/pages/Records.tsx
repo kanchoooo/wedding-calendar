@@ -344,7 +344,7 @@ function Summary(): JSX.Element {
           <thead>
             <tr>
               <th>종류</th>
-              <th>곳</th>
+              <th className="wrap">곳</th>
               <th>날짜</th>
               <th className="r">총액</th>
               <th>잔금일</th>
@@ -354,7 +354,7 @@ function Summary(): JSX.Element {
             {recs.map((r) => (
               <tr key={r.id}>
                 <td>{KINDS.find((k) => k.key === r.kind)?.name}</td>
-                <td>
+                <td className="wrap">
                   {r.name}
                   {typeof r.hall === 'string' ? ` ${r.hall}` : ''}
                 </td>

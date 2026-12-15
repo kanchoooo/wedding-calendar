@@ -58,6 +58,8 @@ export interface AppInfo {
   profile: string | null
   /** 시험용 「오늘」 (WC_TODAY) */
   today: string | null
+  /** 숨은 창 시험 중 (WC_HEADLESS) */
+  test: boolean
 }
 
 export interface BackupInfo {
@@ -98,6 +100,16 @@ export interface UploadStatus {
   phones: number
   received: number
   message?: string
+}
+
+/** 화면 캐릭터 상태 (P2P 로 주고받음 · 위치는 화면 너비 대비 0~1) */
+export interface PetWire {
+  x?: number
+  dir?: 1 | -1
+  mode?: string
+  /** 한 번 일어나는 일: heart(하트 보내기) */
+  ev?: 'heart' | null
+  t?: number
 }
 
 export type FeedName = 'fairs' | 'faq' | 'tools'
@@ -181,6 +193,12 @@ export interface MainApi {
   onPartnerTyping: (cb: (at: number) => void) => () => void
   mediaSaveAs: (photoId: string) => Promise<string | null>
   // 화면 캐릭터
+  petSend: (state: PetWire) => void
+  /** 시험 전용: 내 캐릭터에게 행동 시키기 (WC_HEADLESS 일 때만 동작) */
+  testPet: (action: string) => void
+  onTestPet: (cb: (action: string) => void) => () => void
+  onPartnerPet: (cb: (state: PetWire) => void) => () => void
+  onAway: (cb: (away: boolean) => void) => () => void
   petInteractive: (on: boolean) => void
   petFocus: () => void
   onPetBlur: (cb: () => void) => () => void
@@ -209,6 +227,9 @@ export interface SyncApi {
   fileWrite: (sha: string, offset: number, data: Uint8Array, total: number) => Promise<'partial' | 'done' | 'bad'>
   notify: (title: string, body: string, route?: string) => Promise<void>
   log: (...a: unknown[]) => Promise<void>
+  // 화면 캐릭터 상태
+  onPetOut: (cb: (s: PetWire) => void) => () => void
+  partnerPet: (s: PetWire) => Promise<void>
   // 상대 입력 중
   onTypingOut: (cb: () => void) => () => void
   partnerTyping: () => Promise<void>

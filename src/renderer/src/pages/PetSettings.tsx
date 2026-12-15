@@ -2,20 +2,19 @@ import { useRef, useState, type JSX } from 'react'
 import { db, setLocal, useLocal } from '@/store/db'
 import { me, partner, setProfile, useProfile } from '@/store/profile'
 import { DEFAULT_PETS, PET_FRAMES, petFrames, type PetSpec } from '@/common/art'
-import { toast } from '@/common/ui'
+import { Seg, toast } from '@/common/ui'
 
 /**
  * 화면 캐릭터 꾸미기 (설정): 기본 캐릭터 고르기 · 내 그림 올리기(배경 자동으로 빼고 4자세로 자름) · 그림 만들기 프롬프트
  * 고른 캐릭터는 결혼 정보(profile)의 pet.<기기> 에 들어가 상대 PC 에도 같은 모습으로 보인다.
  */
-export const PET_PROMPT = `귀여운 [여기에 원하는 캐릭터를 적어 주세요. 예: 흰 고양이 신부, 하얀 드레스와 면사포, 작은 부케] 캐릭터의 스프라이트 시트를 그려 줘.
-같은 캐릭터를 2x2 격자에 네 번 그려 줘.
-- 왼쪽 위: 정면으로 서 있는 모습
-- 오른쪽 위: 오른쪽으로 걷는 모습(왼발이 앞)
-- 왼쪽 아래: 오른쪽으로 걷는 모습(오른발이 앞)
-- 오른쪽 아래: 한 손을 흔드는 모습
-네 칸 모두 디자인·크기·비율이 같고 발이 같은 높이에 있게, 전신이 다 보이게 그려 줘.
-머리가 큰 귀여운 비율, 굵은 진갈색 외곽선, 부드러운 색.
+export const PET_PROMPT = `[여기에 원하는 캐릭터를 적어 주세요. 예: 작고 동그란 하얀 고양이 신부, 짧은 면사포와 작은 꽃] 캐릭터의 스프라이트 시트를 그려 줘.
+같은 캐릭터를 3x3 격자에 아홉 번 그려 줘(왼쪽에서 오른쪽, 위에서 아래 순서).
+1 정면으로 서 있기 / 2 오른쪽으로 걷기(왼발 앞) / 3 오른쪽으로 걷기(오른발 앞)
+4 한 손 흔들기 / 5 바닥에 웅크리고 잠자기(눈 감음) / 6 작은 빨간 하트를 날리며 뽀뽀
+7 바닥에 앉기 / 8 두 팔 들고 신나게 점프 / 9 눈물 한 방울 흘리며 시무룩
+아홉 칸 모두 디자인·크기·비율이 같고 발이 같은 높이에 있게, 전신이 다 보이게.
+작고 동글동글한 몸, 점 같은 작은 눈, 분홍 볼, 얇은 갈색 선, 부드러운 파스텔 단색(그림자 없음).
 배경 전체는 그라데이션 없는 마젠타(#FF00FF) 한 가지 색으로, 바닥·그림자·글자는 넣지 말아 줘.`
 
 export function PetSettings(): JSX.Element {
@@ -26,7 +25,7 @@ export function PetSettings(): JSX.Element {
   const myRole = me(p)?.role ?? 'bride'
   const myFrames = petFrames(mine, myRole, (id) => window.api.mediaUrl(id))
   const ptFrames = petFrames(pDev ? (p as unknown as Record<string, PetSpec | undefined>)[`pet.${pDev}`] : undefined, partner(p)?.role ?? (myRole === 'bride' ? 'groom' : 'bride'), (id) => window.api.mediaUrl(id))
-  const [grid, setGrid] = useState(true)
+  const [grid, setGrid] = useState<1 | 2 | 3>(3)
   const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const setPet = (spec: PetSpec | null): void => void setProfile({ [`pet.${db.dev}`]: spec as never })
@@ -76,7 +75,7 @@ export function PetSettings(): JSX.Element {
           </div>
           <div className="chips">
             {DEFAULT_PETS.map((d) => (
-              <button key={d.id} className={`chip${(!mine && (myRole === 'groom' ? 'bear' : 'bunny') === d.id) || (mine?.kind === 'default' && mine.id === d.id) ? ' on' : ''}`} onClick={() => setPet({ kind: 'default', id: d.id })}>
+              <button key={d.id} className={`chip${(!mine && (myRole === 'groom' ? 'tanuki' : 'puppy') === d.id) || (mine?.kind === 'default' && mine.id === d.id) ? ' on' : ''}`} onClick={() => setPet({ kind: 'default', id: d.id })}>
                 <img src={PET_FRAMES[d.id]?.[0]} alt="" style={{ width: 18, height: 18, objectFit: 'contain', verticalAlign: -4, marginRight: 4 }} />
                 {d.name}
               </button>
@@ -85,9 +84,10 @@ export function PetSettings(): JSX.Element {
               {busy ? '만드는 중' : '내 그림 올리기'}
             </button>
           </div>
-          <label className="row small" style={{ gap: 6, marginTop: 8 }}>
-            <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> 2x2 네 칸 그림이에요 (한 장짜리 그림이면 끄기)
-          </label>
+          <div className="row small" style={{ gap: 8, marginTop: 8 }}>
+            <span className="sub">올릴 그림</span>
+            <Seg<'1' | '2' | '3'> value={String(grid) as '1' | '2' | '3'} onChange={(v) => setGrid(Number(v) as 1 | 2 | 3)} options={[['3', '3x3 아홉 자세'], ['2', '2x2 네 자세'], ['1', '한 장']]} />
+          </div>
           <input
             ref={file}
             type="file"
@@ -118,7 +118,7 @@ export function PetSettings(): JSX.Element {
           </button>
         </div>
         <p className="hint" style={{ margin: '4px 0 8px' }}>
-          ChatGPT·제미나이 같은 그림 만들기에 아래 글을 붙여 넣고 [ ] 안을 바꿔 보세요. 내 사진을 함께 올리고 「이 사진 속 사람을 닮게」라고 덧붙여도 돼요. 나온 그림을 「내 그림 올리기」로 넣으면 배경을 빼고 네 자세로 잘라 드려요.
+          ChatGPT·제미나이 같은 그림 만들기에 아래 글을 붙여 넣고 [ ] 안을 바꿔 보세요. 아홉 자세가 있으면 잠자기·하트·점프 같은 행동도 내 그림으로 보여요. 내 사진을 함께 올리고 「이 사진 속 사람을 닮게」라고 덧붙여도 돼요. 나온 그림을 「내 그림 올리기」로 넣으면 배경을 빼고 네 자세로 잘라 드려요.
         </p>
         <pre className="prompt">{PET_PROMPT}</pre>
       </div>
@@ -127,7 +127,7 @@ export function PetSettings(): JSX.Element {
 }
 
 /** 그림 → (배경 빼기) → 2x2 면 네 칸으로 잘라 → 같은 크기 캔버스 아래 가운데 → PNG 4장 */
-export async function cutSprite(f: File, grid: boolean): Promise<Uint8Array[]> {
+export async function cutSprite(f: File, grid: boolean | number): Promise<Uint8Array[]> {
   const bmp = await createImageBitmap(f)
   const W = bmp.width
   const H = bmp.height
@@ -156,7 +156,7 @@ export async function cutSprite(f: File, grid: boolean): Promise<Uint8Array[]> {
     ctx.putImageData(img, 0, 0)
   }
   const cells: { x: number; y: number; w: number; h: number }[] = []
-  const n = grid ? 2 : 1
+  const n = typeof grid === 'number' ? Math.max(1, Math.min(3, grid)) : grid ? 2 : 1
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const x0 = Math.floor((W * i) / n)

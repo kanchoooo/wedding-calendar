@@ -64,7 +64,7 @@ export function Pick({ rest }: { rest: string[] }): JSX.Element {
   }
 
   return (
-    <div className="pick">
+    <div className="pick-page">
       <aside className="pick-side">
         {[...new Set(PICK_CATS.map((c) => c.group))].map((g) => (
           <div key={g} className="pick-group">

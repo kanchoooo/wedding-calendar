@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, powerMonitor, shell, Tray } from 'electron'
 import { copyFileSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { Col, Json, Op } from '@shared/db'
@@ -309,7 +309,7 @@ function registerIpc(): void {
   const handle = (ch: string, fn: (...a: any[]) => unknown): void => {
     ipcMain.handle(ch, (_e, ...args) => fn(...args))
   }
-  handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dev: store.st.dev, userData: app.getPath('userData'), profile, today: env.WC_TODAY || null }))
+  handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dev: store.st.dev, userData: app.getPath('userData'), profile, today: env.WC_TODAY || null, test: headless }))
   // 기록
   handle('db:snapshot', () => store.st)
   handle('db:set', (col: Col, id: string, patch: Record<string, Json>) => {
@@ -408,6 +408,14 @@ function registerIpc(): void {
   handle('chat:unread', () => unread)
   handle('chat:typing', () => syncWin?.webContents.send('sync:typing'))
   handle('sync:partnerTyping', () => toScreens('chat:typing', Date.now()))
+  // 화면 캐릭터 상태: 캐릭터 창 → 동기화 창 → 상대 / 상대 → 캐릭터 창
+  ipcMain.on('pet:send', (_e, st: unknown) => syncWin?.webContents.send('sync:pet', st))
+  ipcMain.on('test:pet', (_e, a: string) => {
+    if (headless && pets.win && !pets.win.isDestroyed()) pets.win.webContents.send('pet:test', a)
+  })
+  handle('sync:partnerPet', (st: unknown) => {
+    if (pets.win && !pets.win.isDestroyed()) pets.win.webContents.send('pet:partner', st)
+  })
   handle('media:saveAs', async (photoId: string) => {
     const ph = media.photo(String(photoId))
     if (!ph?.sha) return null
@@ -614,6 +622,15 @@ app.whenReady().then(() => {
   backups.daily()
   setInterval(() => backups.daily(), 3 * 60 * 60 * 1000)
   alerts.start()
+  // 자리를 비우면(10분 동안 입력 없음) 내 캐릭터가 잔다 → 상대 화면에도 자는 모습
+  let away = false
+  setInterval(() => {
+    const now = powerMonitor.getSystemIdleTime() > 600
+    if (now !== away) {
+      away = now
+      toScreens('pet:away', away)
+    }
+  }, 20_000)
   feeds.refreshAll()
 })
 

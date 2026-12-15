@@ -159,7 +159,7 @@ export function Guests(): JSX.Element {
               <tr>
                 <th>이름</th>
                 <th>측</th>
-                <th>관계·모임</th>
+                <th className="wrap">관계·모임</th>
                 <th>인원</th>
                 {tab === 'list' ? (
                   <>
@@ -181,7 +181,7 @@ export function Guests(): JSX.Element {
                     <b style={{ fontWeight: 600 }}>{g.name}</b>
                   </td>
                   <td className="sub">{g.side === 'groom' ? '신랑측' : '신부측'}</td>
-                  <td className="sub">{[g.relation, g.group].filter(Boolean).join(' · ')}</td>
+                  <td className="sub wrap">{[g.relation, g.group].filter(Boolean).join(' · ')}</td>
                   <td className="num">{people(g)}</td>
                   {tab === 'list' ? (
                     <>

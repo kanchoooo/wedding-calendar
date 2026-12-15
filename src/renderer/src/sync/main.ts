@@ -67,6 +67,22 @@ async function start(): Promise<void> {
   typing.onMessage = async (raw, { peerId }) => {
     if (j.verified.has(peerId) && (await verify(j.keys, raw)) !== undefined) void api.partnerTyping()
   }
+  // 화면 캐릭터 상태 (위치·행동) · 서명은 같고 자주 오므로 크기만 작게 제한
+  const pet = j.action<JsonValue>('pet')
+  pet.onReceive = (c) => c.byteLength < 2048
+  pet.onMessage = async (raw, { peerId }) => {
+    if (!j.verified.has(peerId)) return
+    const d = (await verify(j.keys, raw)) as Record<string, unknown> | undefined
+    if (!d) return
+    const x = typeof d.x === 'number' ? Math.max(0, Math.min(1, d.x)) : undefined
+    const mode = typeof d.mode === 'string' ? d.mode.slice(0, 12) : undefined
+    void api.partnerPet({ x, dir: d.dir === -1 ? -1 : 1, mode, ev: d.ev === 'heart' ? 'heart' : null, t: Date.now() })
+  }
+  offPet?.()
+  offPet = api.onPetOut(async (st) => {
+    if (!partner) return
+    await pet.send(await sign(j.keys, st as unknown as JsonValue), { target: partner.peerId })
+  })
   offTyping?.()
   let lastTyping = 0
   offTyping = api.onTypingOut(async () => {
@@ -197,6 +213,7 @@ async function start(): Promise<void> {
 
 let offLocal: (() => void) | null = null
 let offTyping: (() => void) | null = null
+let offPet: (() => void) | null = null
 let syncFiles: () => Promise<void> = async () => {}
 
 /** 상대가 받은 내 변경의 마지막 시각 (대화 「전달 대기」) */
