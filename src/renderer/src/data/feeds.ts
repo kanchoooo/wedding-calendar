@@ -118,6 +118,32 @@ export interface FairQuery {
   limit?: number
   /** 한 달짜리 상시 박람회도 넣을까 (기본: 2주 넘는 것은 뒤로) */
   long?: boolean
+  /** 보이는 자리: 오늘 다른 자리에서 이미 보인 박람회는 대안이 있으면 뒤로 (기획서 1절) */
+  place?: UtmPlace
+}
+
+// 오늘 어느 박람회를 어느 자리에서 보였나 (이 PC 에만 · 날마다 새로)
+function shownToday(): Record<string, string> {
+  try {
+    const k = 'wc.fairsShown.' + new Date().toISOString().slice(0, 10)
+    return JSON.parse(localStorage.getItem(k) ?? '{}') as Record<string, string>
+  } catch {
+    return {}
+  }
+}
+function markShown(ids: string[], place: string): void {
+  try {
+    const day = new Date().toISOString().slice(0, 10)
+    const k = 'wc.fairsShown.' + day
+    const m = shownToday()
+    let changed = false
+    for (const id of ids) if (!m[id]) (m[id] = place), (changed = true)
+    if (!changed) return
+    for (const key of Object.keys(localStorage)) if (key.startsWith('wc.fairsShown.') && key !== k) localStorage.removeItem(key)
+    localStorage.setItem(k, JSON.stringify(m))
+  } catch {
+    /* 저장 못 해도 보이는 데는 문제없음 */
+  }
 }
 
 /** 기간에 열리는 박람회: 내 지역 먼저, 짧은 행사 먼저, 시작일 순 */
@@ -133,8 +159,15 @@ export function pickFairs(all: Fair[], q: FairQuery): Fair[] {
   const mine = q.region ? hit.filter((f) => inRegion(f, q.region)) : []
   const rest = hit.filter((f) => !mine.includes(f))
   const by = (a: Fair, b: Fair): number => (a.date_start! < b.date_start! ? -1 : a.date_start! > b.date_start! ? 1 : spanDays(a) - spanDays(b))
-  const list = [...mine.sort(by), ...rest.sort(by)]
-  return list.slice(0, q.limit ?? 3)
+  let list = [...mine.sort(by), ...rest.sort(by)]
+  const n = q.limit ?? 3
+  if (q.place) {
+    const seen = shownToday()
+    const fresh = list.filter((f) => !seen[f.id] || seen[f.id] === q.place)
+    if (fresh.length >= n) list = [...fresh, ...list.filter((f) => !fresh.includes(f))]
+    markShown(list.slice(0, n).map((f) => f.id), q.place)
+  }
+  return list.slice(0, n)
 }
 
 export function fairHref(f: Fair, place: UtmPlace): string {

@@ -16,7 +16,7 @@ export function FaqAnswer({ item }: { item: FaqItem }): JSX.Element {
   const fairs = useFairs()
   const p = useProfile()
   const today = todayYmd()
-  const fair = item.fair_kind ? pickFairs(fairs, { from: today, to: addDays(today, 21), kinds: [item.fair_kind], region: p.region ?? null, limit: 1, long: true })[0] : undefined
+  const fair = item.fair_kind ? pickFairs(fairs, { from: today, to: addDays(today, 21), kinds: [item.fair_kind], region: p.region ?? null, limit: 1, long: true, place: 'faq' })[0] : undefined
   return (
     <div className="faq-a">
       {item.a.split(/\n{2,}/).map((p, i) => (

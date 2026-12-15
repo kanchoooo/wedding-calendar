@@ -152,7 +152,7 @@ function ItemPanel({ it, today }: { it: CheckItem; today: Ymd }): JSX.Element {
   const relFaq = faq && it.faq ? faq.items.filter((f) => f.checklist === it.faq) : []
   const set = (patch: Record<string, string | number | boolean | null>): void => void db.set('checklist', it.id, patch)
   const showFairs = it.fair && (it.status === 'todo' || it.status === 'doing')
-  const fairList = showFairs ? pickFairs(fairs, { from: today, to: addDays(today, 16), kinds: [it.fair!], region: p.region ?? null, limit: 2 }) : []
+  const fairList = showFairs ? pickFairs(fairs, { from: today, to: addDays(today, 16), kinds: [it.fair!], region: p.region ?? null, limit: 2, place: 'checklist' }) : []
   const [privText] = useState(() => privateNote('checklist:' + it.id))
 
   return (

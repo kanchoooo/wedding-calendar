@@ -225,10 +225,10 @@ function Detail({ t, today, inCand, region, fairs }: { t: Ymd; today: Ymd; inCan
   let nowDone = false
   const left = diffDays(t, today)
   // 단계별 박람회 (사이트 날짜 도구와 같은 자리)
-  const near = pickFairs(fairs, { from: today, to: addDays(today, 16), kinds: ['wedding'], region, limit: 3 })
-  const hallFairs = late || today >= fairFrom ? pickFairs(fairs, { from: today > fairFrom ? today : fairFrom, to: hallStart < today ? addDays(today, 60) : hallStart, kinds: ['wedding'], region, limit: 3 }) : []
-  const sdm = today >= addMonths(t, -10) && today < t ? pickFairs(fairs, { from: today, to: addDays(today, 45), kinds: ['sdm'], region, limit: 3, long: true }) : []
-  const honey = today >= addMonths(t, -7) && today < t ? pickFairs(fairs, { from: today, to: addDays(today, 45), kinds: ['honeymoon'], region, limit: 3, long: true }) : []
+  const near = pickFairs(fairs, { from: today, to: addDays(today, 16), kinds: ['wedding'], region, limit: 3, place: 'date_tool' })
+  const hallFairs = late || today >= fairFrom ? pickFairs(fairs, { from: today > fairFrom ? today : fairFrom, to: hallStart < today ? addDays(today, 60) : hallStart, kinds: ['wedding'], region, limit: 3, place: 'date_tool' }) : []
+  const sdm = today >= addMonths(t, -10) && today < t ? pickFairs(fairs, { from: today, to: addDays(today, 45), kinds: ['sdm'], region, limit: 3, long: true, place: 'date_tool' }) : []
+  const honey = today >= addMonths(t, -7) && today < t ? pickFairs(fairs, { from: today, to: addDays(today, 45), kinds: ['honeymoon'], region, limit: 3, long: true, place: 'date_tool' }) : []
   return (
     <section className="wdt-detail card pad">
       <div className="row wrap">

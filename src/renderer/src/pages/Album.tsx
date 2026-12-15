@@ -179,7 +179,7 @@ function EmptyAlbums({ type, onNew }: { type: AlbumType | 'all'; onNew: () => vo
   const fairs = useFairs()
   const today = todayYmd()
   const showFair = type === 'all' || type === 'hall'
-  const list = showFair ? pickFairs(fairs, { from: today, to: addDays(today, 16), kinds: ['wedding'], region: p.region ?? null, limit: 2 }) : []
+  const list = showFair ? pickFairs(fairs, { from: today, to: addDays(today, 16), kinds: ['wedding'], region: p.region ?? null, limit: 2, place: 'album' }) : []
   return (
     <div className="card pad">
       <div className="empty">

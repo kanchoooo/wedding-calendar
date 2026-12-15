@@ -232,8 +232,8 @@ function WeekendFairs({ items, today, region }: { items: CheckItem[]; today: Ymd
   const all = useFairs()
   const [sat, sun] = weekendOf(today)
   const kinds = stageKinds(items)
-  let fairs = pickFairs(all, { from: sat, to: sun, kinds, region, limit: 3 })
-  if (!fairs.length) fairs = pickFairs(all, { from: today, to: addDays(today, 21), kinds, region, limit: 3 })
+  let fairs = pickFairs(all, { from: sat, to: sun, kinds, region, limit: 3, place: 'home' })
+  if (!fairs.length) fairs = pickFairs(all, { from: today, to: addDays(today, 21), kinds, region, limit: 3, place: 'home' })
   return (
     <div className="card pad">
       <div className="card-h">
