@@ -8,7 +8,7 @@ export interface MenuItem {
 
 /** 기획서 2절 왼쪽 메뉴 */
 export const MENU_TOP: MenuItem[] = [
-  { key: 'home', name: '홈', icon: 'home' },
+  { key: 'home', name: '대시보드', icon: 'home' },
   { key: 'calendar', name: '달력', icon: 'calendar' },
   { key: 'checklist', name: '체크리스트', icon: 'check' },
   { key: 'pick', name: '정하기', icon: 'compare' },

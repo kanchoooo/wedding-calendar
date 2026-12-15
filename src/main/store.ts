@@ -27,7 +27,10 @@ export class DbStore {
     this.st = this.loadState()
     this.replayLog()
     this.priv = readJson<Record<string, string>>(this.file('private.json'), {})
-    this.local = { ...DEFAULT_LOCAL, ...readJson<Partial<LocalSettings>>(this.file('local.json'), {}) }
+    const raw = readJson<Partial<LocalSettings>>(this.file('local.json'), {})
+    // 0.1.0 시험판은 캐릭터가 기본으로 켜져 있었다 → 사람이 직접 켜고 끈 적이 없으면 끄고, 상대와 연결될 때 켠다
+    if (raw.petsAuto === undefined) raw.petsOn = false
+    this.local = { ...DEFAULT_LOCAL, ...raw }
   }
 
   file(name: string): string {

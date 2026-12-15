@@ -16,7 +16,7 @@ const check = readFileSync('scripts/audit/check.js', 'utf8')
 const ROUTES = [
   'home', 'calendar', 'calendar#list', 'calendar#timeline', 'checklist', 'checklist/venue.tour', 'checklist/c.LONGITEM', 'wedding-date', 'wedding-date#detail',
   'pick', 'pick/hall', 'pick/hall#table', 'pick/hall/albHallDEMO', 'pick/hall/LONGVENDOR', 'pick/dress/albDressDEMO', 'pick/meeting',
-  'records', 'records/recVenueDEMO', 'records/summary', 'budget', 'budget#cats', 'budget#schedule', 'budget#share', 'guests', 'guests#gift',
+  'records', 'records/recVenueDEMO', 'records/summary', 'budget', 'budget#cats', 'budget#schedule', 'budget#share', 'guests', 'guests#gift', 'guests#plan', 'guests#excel', 'calendar#phone',
   'chat', 'chat#emoji', 'fairs', 'tools', 'tools/guestbook', 'faq', 'faq#open', 'settings', 'search/웨딩', 'wedding-date'
 ]
 const ONLY = process.env.AUDIT_ONLY ? new RegExp(process.env.AUDIT_ONLY) : null
@@ -57,7 +57,10 @@ function launch(size, routes, tag) {
       if (mode === 'cats') act = `document.querySelectorAll('.seg button')[1]?.click()`
       if (mode === 'schedule') act = `document.querySelectorAll('.seg button')[2]?.click()`
       if (mode === 'share') act = `document.querySelectorAll('.seg button')[3]?.click()`
-      if (mode === 'gift') act = `document.querySelectorAll('.seg')[1]?.querySelectorAll('button')[1]?.click()`
+      if (mode === 'gift') act = `document.querySelectorAll('.seg')[0]?.querySelectorAll('button')[2]?.click()`
+      if (mode === 'plan') act = `document.querySelectorAll('.seg')[0]?.querySelectorAll('button')[1]?.click()`
+      if (mode === 'excel') act = `[...document.querySelectorAll('.btn')].find(b=>b.textContent.trim().startsWith('엑셀'))?.click()`
+      if (mode === 'phone') act = `[...document.querySelectorAll('.btn')].find(b=>b.textContent.includes('휴대폰 달력으로'))?.click(); await sleep(400); document.querySelector('.phone-list .li')?.click()`
       if (mode === 'emoji') act = `[...document.querySelectorAll('.btn.ghost.icon')].find(b=>b.title==='이모티콘')?.click()`
       if (mode === 'open') act = `document.querySelector('.faq-q')?.click()`
       const name = `${tag}__${r.replace(/[\/#:]/g, '_')}`

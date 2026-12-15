@@ -3427,3 +3427,256 @@ body.pet-body #root {
   flex-wrap: wrap;
   row-gap: 4px;
 }
+
+.vcard {
+  position: relative;
+}
+.vdel {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.vcard:hover .vdel,
+.vdel:focus-visible {
+  opacity: 1;
+}
+.vdel:hover {
+  color: var(--red);
+  border-color: var(--red);
+}
+.btn.danger-fill {
+  background: var(--red);
+  border-color: var(--red);
+}
+.btn.danger-fill:hover {
+  background: #a3331f;
+}
+
+.nd-hero {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  background: linear-gradient(160deg, #fff 0%, #fbf1f2 100%);
+}
+.nd-hero h2 {
+  font-size: 21px;
+  margin-bottom: 6px;
+}
+.nd-hero .sub {
+  margin: 0;
+}
+.nd-art {
+  width: 150px;
+  height: 150px;
+  object-fit: contain;
+  flex: none;
+  border-radius: 16px;
+}
+.nd-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.nd-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.6px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #fff;
+}
+.nd-dot.on {
+  background: var(--sage);
+  border-color: var(--sage);
+}
+
+.nd-dot svg rect {
+  display: none;
+}
+
+/* 박람회 카드 (웨딩엑스포 홈과 같은 모양) */
+.fcard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+.fcard {
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.fcard:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-pop);
+}
+.fcard-thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 0;
+  padding: 0;
+  background: var(--sunk);
+  overflow: hidden;
+  cursor: pointer;
+}
+.fcard-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.2s;
+}
+.fcard:hover .fcard-thumb img {
+  transform: scale(1.04);
+}
+.fcard-kind {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.fcard-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+}
+.fcard-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fbadge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e3f6e8;
+  color: #0e7a2c;
+  font-size: 11px;
+  font-weight: 700;
+}
+.fcard-title {
+  font-size: 15.5px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.fcard-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  min-width: 0;
+}
+.fcard-info svg {
+  color: #34a853;
+  flex: none;
+}
+.fcard-info svg rect {
+  display: none;
+}
+.fcard-foot {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.excel-menu {
+  top: calc(100% + 4px);
+  bottom: auto;
+  left: auto;
+  right: 0;
+  width: 300px;
+}
+.excel-menu button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+}
+.excel-menu button b {
+  font-size: 13px;
+}
+.excel-menu button span {
+  font-size: 11.5px;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
+.phone-cal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+}
+.phone-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.phone-list .li.on {
+  background: var(--accent-soft);
+}
+.phone-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  padding: 16px;
+  min-height: 300px;
+}
+.phone-qr img {
+  width: 230px;
+  height: 230px;
+}
+.phone-file {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+@media (min-width: 980px) {
+  .bud-top.four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.bud-top.four .stat .num {
+  font-size: 22px;
+}

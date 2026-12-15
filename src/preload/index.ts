@@ -68,6 +68,7 @@ const api: MainApi = {
   mediaSaveAs: call('media:saveAs') as MainApi['mediaSaveAs'],
   petSend: (st) => ipcRenderer.send('pet:send', st),
   testPet: (a) => ipcRenderer.send('test:pet', String(a)),
+  testSetOpen: (paths) => ipcRenderer.send('test:setOpen', paths),
   onTestPet: (cb) => on('pet:test', cb),
   onPartnerPet: (cb) => on('pet:partner', cb),
   onAway: (cb) => on('pet:away', cb),

@@ -92,7 +92,7 @@ export function TextField({
       className={className ?? 'input'}
       onChange={(e) => setV(e.target.value)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        if (isEnter(e)) (e.target as HTMLInputElement).blur()
       }}
     />
   )
@@ -131,4 +131,12 @@ export function Stars({ value, onChange, size = 16 }: { value: number; onChange?
       ))}
     </span>
   )
+}
+
+/**
+ * 엔터 (한글 입력 중에는 아님)
+ * 한글을 조합하는 중에 엔터를 누르면 keydown 이 두 번 와서 같은 일이 두 번 일어난다 → isComposing·229 는 무시
+ */
+export function isEnter(e: React.KeyboardEvent): boolean {
+  return e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229
 }

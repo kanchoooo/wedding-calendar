@@ -2,7 +2,7 @@ import { useMemo, useState, type JSX } from 'react'
 import { addDays, fmtShort, isYmd, type Ymd } from '@shared/date'
 import { newId } from '@shared/db'
 import { db, privateNote, setPrivateNote, todayYmd, useRows } from '@/store/db'
-import { checkItems, ownerLabel, progress, useProfile, type CheckItem } from '@/store/profile'
+import { checkItems, hasDate, ownerLabel, progress, useProfile, type CheckItem } from '@/store/profile'
 import { STAGES, STATUS_KO, type Owner, type Status } from '@/data/checklist'
 import { pickFairs, useFairs, useFaq } from '@/data/feeds'
 import { FairLines } from '@/common/FairBox'
@@ -57,6 +57,7 @@ export function Checklist({ rest }: { rest: string[] }): JSX.Element {
     return true
   })
   const hiddenCount = items.filter((i) => i.hidden).length
+  const dated = hasDate(p)
 
   return (
     <div className={`page wide ck${sel ? ' has-sel' : ''}`}>
@@ -68,7 +69,7 @@ export function Checklist({ rest }: { rest: string[] }): JSX.Element {
             options={[
               ['open', '남은 것'],
               ['mine', '내 담당'],
-              ['late', '지난 것'],
+              ...(dated ? ([['late', '지난 것']] as [Filter, string][]) : []),
               ['all', '전체']
             ]}
           />
@@ -83,6 +84,14 @@ export function Checklist({ rest }: { rest: string[] }): JSX.Element {
             <Icon name="print" size={15} /> PDF
           </button>
         </div>
+        {!dated && (
+          <div className="ck-tip row" style={{ marginBottom: 14 }}>
+            <span className="grow">결혼 날짜를 정하면 항목마다 권장 시기와 마감일이 저절로 계산돼요. 지금은 순서만 참고해 주세요.</span>
+            <button className="btn small" onClick={() => go('wedding-date')}>
+              결혼 날짜 고르기
+            </button>
+          </div>
+        )}
         {STAGES.map((s) => {
           const list = visible.filter((i) => i.stage === s.key)
           const all = items.filter((i) => i.stage === s.key && !i.hidden)
@@ -108,7 +117,7 @@ export function Checklist({ rest }: { rest: string[] }): JSX.Element {
                     {it.status === 'doing' && <span className="tag amber">알아보는 중</span>}
                     {it.status === 'skip' && <span className="tag">안 함</span>}
                     <span className="tag owner">{ownerLabel(it.owner, p)}</span>
-                    <span className={`small num ck-due${it.due < today && (it.status === 'todo' || it.status === 'doing') ? ' late' : ''}`}>{fmtShort(it.due)}</span>
+                    <span className={`small num ck-due${dated && it.due < today && (it.status === 'todo' || it.status === 'doing') ? ' late' : ''}`}>{dated || it.dueSet ? fmtShort(it.due) : ''}</span>
                   </div>
                 ))}
               </div>
@@ -172,13 +181,13 @@ function ItemPanel({ it, today }: { it: CheckItem; today: Ymd }): JSX.Element {
         <Seg<Owner> value={it.owner} onChange={(v) => set({ owner: v })} options={(['both', 'groom', 'bride', 'parents'] as Owner[]).map((o) => [o, ownerLabel(o, p)])} />
         <label className="label">마감일</label>
         <div className="row">
-          <input className="input" style={{ width: 170 }} type="date" value={it.due} onChange={(e) => isYmd(e.target.value) && set({ due: e.target.value })} />
+          <input className="input" style={{ width: 170 }} type="date" value={hasDate(p) || it.dueSet ? it.due : ''} onChange={(e) => isYmd(e.target.value) && set({ due: e.target.value })} />
           {it.dueSet && (
             <button className="linkbtn small" onClick={() => set({ due: null })}>
               권장일로
             </button>
           )}
-          <span className="muted small" style={{ whiteSpace: "nowrap" }}>{fmtShort(it.start)}부터 권장</span>
+          <span className="muted small" style={{ whiteSpace: "nowrap" }}>{hasDate(p) ? `${fmtShort(it.start)}부터 권장` : '결혼 날짜를 정하면 권장일이 나와요'}</span>
         </div>
       </div>
       {it.tip && <p className="ck-tip">{it.tip}</p>}

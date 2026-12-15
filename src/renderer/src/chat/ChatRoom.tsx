@@ -5,11 +5,12 @@ import { newId, type Json } from '@shared/db'
 import { db, setLocal, useLocal, useRows } from '@/store/db'
 import { me, partnerName, setProfile, useProfile, type Profile } from '@/store/profile'
 import { Icon } from '@/common/icons'
-import { Modal, toast } from '@/common/ui'
+import { Modal, toast, isEnter } from '@/common/ui'
 import { josa, stampKo } from '@/common/format'
 import { go } from '@/app/router'
 import type { CommentRow } from '@/common/Comments'
 import { useCheckItems } from '@/pages/Checklist'
+import { sameUrl } from '@/pages/Pick'
 import { EMOJI_TABS, isBigEmoji, REACTIONS } from './emoji'
 import { STICKER_KO, STICKER_SETS, STICKERS, stickerUrl } from '@/common/art'
 
@@ -461,6 +462,7 @@ function MsgBubble({ m, mine, msgs, p, q, onReply, onOpen }: { m: Msg & { id: st
           <button
             title="링크 보관함에 저장"
             onClick={() => {
+              if (db.rows<{ url?: string }>('links').some((l) => l.url && sameUrl(l.url, urls[0]!))) return toast('이미 저장한 링크예요')
               void db.set('links', newId(), { url: urls[0]!, title: m.lp?.title ?? urls[0]!, image: m.lp?.image ?? null, site: m.lp?.site ?? '', by: db.dev })
               toast('링크 보관함에 저장했어요')
             }}
@@ -677,7 +679,7 @@ function Composer({
             }
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (isEnter(e) && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
               submit()
             }

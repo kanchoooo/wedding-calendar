@@ -11,12 +11,13 @@ import { pickFairs, useFairs, weekendOf } from '@/data/feeds'
 import { FairLines } from '@/common/FairBox'
 import { Icon } from '@/common/icons'
 import APP_ICON from '@/assets/app-icon.png'
-import { Seg, ToastHost, toast } from '@/common/ui'
+import { Seg, ToastHost, toast, isEnter } from '@/common/ui'
 import { man, parseWon, stampKo } from '@/common/format'
 import { ChatRoom, Avatar, type Msg } from '@/chat/ChatRoom'
 import { StatusDot } from '@/pages/Checklist'
 import { stageKinds } from '@/pages/Home'
 import { go } from '@/app/router'
+import { sameUrl } from '@/pages/Pick'
 
 /** 큰 창 없이 쓰는 작은 창: #mini/chat (대화 창) · #mini/panel/<탭> (트레이 빠른 패널) */
 export function Mini({ rest }: { rest: string[] }): JSX.Element {
@@ -119,7 +120,8 @@ function Today({ today }: { today: Ymd }): JSX.Element {
   const local = useLocal()
   const over = useRows('checklist')
   const items = useMemo(() => checkItems(p, over as never), [p, over])
-  const todo = nowTodo(items, today, 5)
+  const dated = hasDate(p)
+  const todo = nowTodo(items, today, 5, dated)
   const prog = progress(items)
   const events = useRows<{ title?: string; date?: string; time?: string }>('events')
   const exps = useRows<{ title?: string; due?: string; amount?: number; paid?: boolean }>('expenses')
@@ -134,7 +136,7 @@ function Today({ today }: { today: Ymd }): JSX.Element {
   const dayName = (d: string): string => (d === today ? '오늘' : d === addDays(today, 1) ? '내일' : fmtShort(d))
   return (
     <div className="stack" style={{ gap: 14 }}>
-      <div>
+      {dated && <div>
         <div className="row small">
           <span className="sub grow">준비 진행률</span>
           <b className="num">
@@ -144,8 +146,16 @@ function Today({ today }: { today: Ymd }): JSX.Element {
         <div className="progress" style={{ marginTop: 5 }}>
           <i style={{ width: `${prog.total ? (prog.done / prog.total) * 100 : 0}%` }} />
         </div>
-      </div>
-      <section>
+      </div>}
+      {!dated && (
+        <section className="ck-tip" style={{ margin: 0 }}>
+          결혼 날짜를 아직 안 정했어요. 날짜가 정해지면 할 일이 저절로 나와요.
+          <button className="linkbtn small" style={{ display: 'block', marginTop: 4 }} onClick={() => void window.api.showMain('wedding-date')}>
+            결혼 날짜 고르기
+          </button>
+        </section>
+      )}
+      {dated && <section>
         <h4 className="panel-h">지금 할 일</h4>
         {todo.length ? (
           <div className="list">
@@ -162,7 +172,7 @@ function Today({ today }: { today: Ymd }): JSX.Element {
         ) : (
           <p className="sub small">지금 시기에 할 일을 다 끝냈어요.</p>
         )}
-      </section>
+      </section>}
       <section>
         <h4 className="panel-h">이번 주 일정·결제</h4>
         {soon.length ? (
@@ -234,7 +244,7 @@ function MiniChatPreview(): JSX.Element {
             void window.api.typing()
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) send()
+            if (isEnter(e) && !e.nativeEvent.isComposing) send()
           }}
         />
         <button className="btn primary" disabled={!text.trim()} onClick={send}>
@@ -288,7 +298,7 @@ function AddEvent(): JSX.Element {
   const myRole = me(p)?.role ?? 'bride'
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <input className="input" autoFocus value={v.title} placeholder="무엇 (예: 드레스 가봉)" onChange={(e) => setV({ ...v, title: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && save()} />
+      <input className="input" autoFocus value={v.title} placeholder="무엇 (예: 드레스 가봉)" onChange={(e) => setV({ ...v, title: e.target.value })} onKeyDown={(e) => isEnter(e) && save()} />
       <div className="row" style={{ gap: 6 }}>
         <input className="input" type="date" value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
         <input className="input" style={{ width: 90 }} value={v.time} placeholder="14:00" onChange={(e) => setV({ ...v, time: e.target.value })} />
@@ -324,7 +334,7 @@ function AddExpense(): JSX.Element {
     <div className="stack" style={{ gap: 8 }}>
       <input className="input" autoFocus value={v.title} placeholder="항목 (예: 드레스 계약금)" onChange={(e) => setV({ ...v, title: e.target.value })} />
       <div className="row" style={{ gap: 6 }}>
-        <input className="input num" value={v.amount} placeholder="금액 (100만 또는 1,000,000)" onChange={(e) => setV({ ...v, amount: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && save()} />
+        <input className="input num" value={v.amount} placeholder="금액 (100만 또는 1,000,000)" onChange={(e) => setV({ ...v, amount: e.target.value })} onKeyDown={(e) => isEnter(e) && save()} />
         <span className="small muted" style={{ whiteSpace: 'nowrap' }}>
           {amt ? man(amt) : ''}
         </span>
@@ -362,7 +372,7 @@ function AddTodo(): JSX.Element {
   }
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <input className="input" autoFocus value={title} placeholder="할 일 (예: 청첩장 샘플 받기)" onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+      <input className="input" autoFocus value={title} placeholder="할 일 (예: 청첩장 샘플 받기)" onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => isEnter(e) && save()} />
       <div className="row" style={{ gap: 6 }}>
         <select className="select" value={stage} onChange={(e) => setStage(e.target.value)}>
           {STAGES.map((s) => (
@@ -393,7 +403,7 @@ function AddLink(): JSX.Element {
   const save = async (): Promise<void> => {
     const u = url.trim().match(/https?:\/\/\S+/)?.[0]
     if (!u) return toast('http 로 시작하는 주소를 넣어 주세요')
-    if (db.rows<{ url?: string }>('links').some((l) => l.url === u)) return toast('이미 저장한 링크예요')
+    if (db.rows<{ url?: string }>('links').some((l) => l.url && sameUrl(l.url, u))) return toast('이미 저장한 링크예요')
     setBusy(true)
     const id = newId()
     await db.set('links', id, { url: u.slice(0, 2000), title: u, by: db.dev })
@@ -405,7 +415,7 @@ function AddLink(): JSX.Element {
   }
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <input className="input" value={url} placeholder="링크 붙여 넣기" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void save()} />
+      <input className="input" value={url} placeholder="링크 붙여 넣기" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => isEnter(e) && void save()} />
       <span className="hint">브라우저에서 주소를 복사해 두고 이 칸을 열면 저절로 채워져요.</span>
       <button className="btn primary" disabled={busy || !url.trim()} onClick={() => void save()}>
         {busy ? '읽는 중' : '링크 보관함에 저장'}
@@ -446,7 +456,7 @@ function PhoneQr({ onPin }: { onPin: (on: boolean) => void }): JSX.Element {
 function PetToggle(): JSX.Element {
   const local = useLocal()
   return (
-    <button className={`btn ghost icon${local.petsOn ? ' on-pin' : ''}`} title={local.petsOn ? '화면 캐릭터 숨기기' : '화면 캐릭터 띄우기'} onClick={() => void setLocal({ petsOn: !local.petsOn })}>
+    <button className={`btn ghost icon${local.petsOn ? ' on-pin' : ''}`} title={local.petsOn ? '화면 캐릭터 숨기기' : '화면 캐릭터 띄우기'} onClick={() => void setLocal({ petsOn: !local.petsOn, petsAuto: false })}>
       <Icon name="paw" size={16} />
     </button>
   )

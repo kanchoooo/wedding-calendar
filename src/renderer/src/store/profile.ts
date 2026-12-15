@@ -146,7 +146,9 @@ export function checkItems(p: Profile, overrides: (Over & { id: string; _t: numb
 }
 
 /** 지금 할 일: 권장 시작이 지났고 아직 안 끝난 것, 마감 가까운 순 */
-export function nowTodo(items: CheckItem[], today: Ymd, n = 5): CheckItem[] {
+export function nowTodo(items: CheckItem[], today: Ymd, n = 5, dated = true): CheckItem[] {
+  // 결혼 날짜를 아직 안 정했으면 기한을 매기지 않는다 (2026-12-15 사용자)
+  if (!dated) return []
   return items
     .filter((i) => !i.hidden && (i.status === 'todo' || i.status === 'doing') && i.start <= today)
     .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.order - b.order))

@@ -84,7 +84,9 @@ function useFeed<T>(name: FeedName): T | null {
 
 export const useFairs = (): Fair[] => useFeed<{ fairs: Fair[] }>('fairs')?.fairs ?? []
 export const useFaq = (): FaqData | null => useFeed<FaqData>('faq')
-export const useTools = (): Tool[] => useFeed<{ tools: Tool[] }>('tools')?.tools ?? []
+/** 앱 「웨딩 도구」에서 뺀 것 (2026-12-15 사용자: 결혼 준비 가이드·장소별 보기·이번 주말 박람회) */
+const HIDE_TOOLS = new Set(['guide', 'venue', 'weekend'])
+export const useTools = (): Tool[] => (useFeed<{ tools: Tool[] }>('tools')?.tools ?? []).filter((t) => !HIDE_TOOLS.has(t.key))
 export const loadFaq = (): Promise<FaqData> => load<FaqData>('faq')
 
 // ───── 박람회 고르기 ─────

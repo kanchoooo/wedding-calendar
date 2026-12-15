@@ -50,7 +50,7 @@ export function PetSettings(): JSX.Element {
     <section className="card pad set-sec">
       <h3>화면 캐릭터</h3>
       <label className="toggle-row">
-        <input type="checkbox" checked={local.petsOn} onChange={(e) => void setLocal({ petsOn: e.target.checked })} />
+        <input type="checkbox" checked={local.petsOn} onChange={(e) => void setLocal({ petsOn: e.target.checked, petsAuto: false })} />
         <span className="grow">
           화면에 캐릭터 띄우기
           <span className="hint" style={{ display: 'block' }}>

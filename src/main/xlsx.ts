@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow } from 'electron'
+import { openDialog, saveDialog } from './dialogs'
 import { join } from 'path'
 import ExcelJS from 'exceljs'
 
@@ -13,7 +14,7 @@ export interface Sheet {
 }
 
 export async function exportXlsx(win: BrowserWindow | null, defaultName: string, sheets: Sheet[]): Promise<string | null> {
-  const r = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('downloads'), defaultName), filters: [{ name: '엑셀', extensions: ['xlsx'] }] })
+  const r = await saveDialog(win!, { defaultPath: join(app.getPath('downloads'), defaultName), filters: [{ name: '엑셀', extensions: ['xlsx'] }] })
   if (r.canceled || !r.filePath) return null
   const wb = new ExcelJS.Workbook()
   wb.creator = '웨딩캘린더'
@@ -33,7 +34,7 @@ export async function exportXlsx(win: BrowserWindow | null, defaultName: string,
 
 /** 고른 엑셀의 시트들을 글자·숫자 표로 */
 export async function importXlsx(win: BrowserWindow | null): Promise<{ name: string; rows: Cell[][] }[] | null> {
-  const r = await dialog.showOpenDialog(win!, { title: '엑셀 파일 고르기', properties: ['openFile'], filters: [{ name: '엑셀', extensions: ['xlsx'] }] })
+  const r = await openDialog(win!, { title: '엑셀 파일 고르기', properties: ['openFile'], filters: [{ name: '엑셀', extensions: ['xlsx'] }] })
   if (r.canceled || !r.filePaths[0]) return null
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.readFile(r.filePaths[0])

@@ -8,6 +8,7 @@ import { fairHref, fairImage, inRegion, KIND_KO, spanDays, useFairs, weekendOf, 
 import type { FairKind } from '@/data/checklist'
 import { fairWhen } from '@/common/FairBox'
 import { Seg, toast } from '@/common/ui'
+import { Icon } from '@/common/icons'
 import { siteUrl } from '@shared/links'
 
 /** 박람회 일정 (기획서 3-14): 이번 주말 · 내 지역 · 종류 · 날짜. 자세히 = 웨딩엑스포 상세 쪽(utm) */
@@ -64,15 +65,21 @@ export function Fairs(): JSX.Element {
       <p className="sub small" style={{ margin: '0 0 12px' }}>
         웨딩박람회에서는 여러 업체의 견적과 계약 조건을 한자리에서 비교할 수 있어요. 입장은 대부분 무료예요.
       </p>
-      <div className="card pad">
-        {short.length ? short.map((f) => <Row key={f.id} f={f} going={going.has(f.id)} />) : <p className="sub">이 조건에 맞는 일정이 없어요. 지역이나 기간을 넓혀 보세요.</p>}
-      </div>
+      {short.length ? (
+        <div className="fcard-grid">
+          {short.map((f) => (
+            <FairCard key={f.id} f={f} going={going.has(f.id)} />
+          ))}
+        </div>
+      ) : (
+        <div className="card pad sub">이 조건에 맞는 일정이 없어요. 지역이나 기간을 넓혀 보세요.</div>
+      )}
       {long.length > 0 && (
         <>
-          <h3 style={{ margin: '22px 0 10px', fontSize: 15 }}>한 달 내내 여는 상설 상담</h3>
-          <div className="card pad">
+          <h3 style={{ margin: '26px 0 12px', fontSize: 15 }}>한 달 내내 여는 상설 상담</h3>
+          <div className="fcard-grid">
             {long.slice(0, 12).map((f) => (
-              <Row key={f.id} f={f} going={going.has(f.id)} />
+              <FairCard key={f.id} f={f} going={going.has(f.id)} />
             ))}
           </div>
         </>
@@ -81,7 +88,59 @@ export function Fairs(): JSX.Element {
   )
 }
 
-function Row({ f, going }: { f: Fair; going: boolean }): JSX.Element {
+/** 웨딩엑스포 홈과 같은 카드: 정사각형 그림 · 모집중 배지와 날짜 · 이름 · 장소 · 버튼 */
+function FairCard({ f, going }: { f: Fair; going: boolean }): JSX.Element {
+  const img = fairImage(f)
+  const open = (): void => void window.api.openExternal(fairHref(f, 'fair_list'))
+  return (
+    <article className="fcard">
+      <button className="fcard-thumb" onClick={open} aria-label={f.title}>
+        {img ? <img src={img} alt="" loading="lazy" onError={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')} /> : null}
+        <span className="fcard-kind">{KIND_KO[f.kind]}</span>
+      </button>
+      <div className="fcard-body">
+        <div className="fcard-meta">
+          <span className="fbadge">{f.status || '모집중'}</span>
+          <span className="small sub">{fairWhen(f)}</span>
+        </div>
+        <h3 className="fcard-title" onClick={open}>
+          {f.title}
+        </h3>
+        <div className="fcard-info">
+          <Icon name="fair" size={14} />
+          <span className="ellipsis">{[f.place, f.sub_region || f.region].filter(Boolean).join(' · ')}</span>
+        </div>
+        <div className="fcard-info">
+          <Icon name="check" size={14} />
+          <span>입장 {f.admission || '확인 필요'}</span>
+        </div>
+        <div className="fcard-foot">
+          <button className="btn small primary grow" onClick={open}>
+            자세히 보기
+          </button>
+          {going ? (
+            <span className="tag sage">같이 가요</span>
+          ) : (
+            f.date_start &&
+            spanDays(f) <= 14 && (
+              <button
+                className="btn small"
+                onClick={() => {
+                  void db.set('events', newId(), { title: f.title, date: f.date_start, who: 'both', fair: f.id, memo: `${f.place} ${f.address}`.trim() })
+                  toast('둘의 달력에 넣었어요. 전날 알림을 드릴게요.')
+                }}
+              >
+                둘이 같이 가기
+              </button>
+            )
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}
+
+export function Row({ f, going }: { f: Fair; going: boolean }): JSX.Element {
   const img = fairImage(f)
   return (
     <div className="fair-line">

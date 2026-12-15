@@ -1,3 +1,4 @@
+import { fmtLong, isYmd } from '@shared/date'
 import type { JSX } from 'react'
 import { useFaq } from '@/data/feeds'
 import { privateNote, useRows } from '@/store/db'
@@ -47,7 +48,7 @@ export function Search({ q: raw }: { q: string }): JSX.Element {
             <Hit key={a.id} icon="album" text={a.name ?? ''} onClick={() => go('album/' + a.id)} />
           ))}
           {ev.map((e) => (
-            <Hit key={e.id} icon="calendar" text={e.title ?? ''} sub={e.date} onClick={() => go('calendar')} />
+            <Hit key={e.id} icon="calendar" text={e.title ?? ''} sub={isYmd(e.date) ? fmtLong(e.date) : ''} onClick={() => go('calendar')} />
           ))}
         </Group>
       )}

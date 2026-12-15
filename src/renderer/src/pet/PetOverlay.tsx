@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
+import { isEnter } from '@/common/ui'
 import type { PetWire, SyncStatus } from '@shared/api'
 import { newId } from '@shared/db'
 import { db, useDbVersion, useLocal } from '@/store/db'
@@ -56,6 +57,7 @@ export function PetOverlay(): JSX.Element {
   const [flying, setFlying] = useState<Flying[]>([])
   const [typingAt, setTypingAt] = useState(0)
   const [sync, setSync] = useState<SyncStatus | null>(null)
+  const [paired, setPaired] = useState(false)
   const partnerSeen = useRef(0)
   const partnerTarget = useRef<{ x: number; dir: 1 | -1; mode: Mode } | null>(null)
   const away = useRef(false)
@@ -67,6 +69,7 @@ export function PetOverlay(): JSX.Element {
   const sent = useRef({ at: 0, key: '' })
   const sendHeartRef = useRef<() => void>(() => {})
   const sync0 = useRef(false)
+  const pairedRef = useRef(false)
 
   const myDev = db.dev
   const pDev = Object.keys(p).find((k) => k.startsWith('who.') && k !== `who.${myDev}`)?.slice(4) ?? null
@@ -121,7 +124,9 @@ export function PetOverlay(): JSX.Element {
 
   useEffect(() => {
     void window.api.syncStatus().then(setSync)
+    void window.api.pairInfo().then((pi) => setPaired(pi.paired))
     const offs = [
+      window.api.onPairChange((pi) => setPaired(pi.paired)),
       window.api.onSyncStatus(setSync),
       window.api.onPartnerTyping((at) => setTypingAt(at)),
       window.api.onPetBlur(() => {
@@ -223,7 +228,7 @@ export function PetOverlay(): JSX.Element {
             if (r < 0.5) {
               b.target = Math.max(0, Math.min(W, 40 + Math.random() * (W - 80)))
               b.mode = 'walk'
-            } else if (r < 0.72) {
+            } else if (r < 0.72 && pairedRef.current) {
               b.target = Math.max(0, Math.min(W, other.x + (other.x > b.x ? -H * 0.8 : H * 0.8)))
               b.mode = 'walk'
             } else if (r < 0.84) {
@@ -377,6 +382,7 @@ export function PetOverlay(): JSX.Element {
     setMenu(null)
   }
   sendHeartRef.current = sendHeart
+  pairedRef.current = paired
   sync0.current = sync?.state === 'connected' && performance.now() - partnerSeen.current < 8000
   const openInput = (): void => {
     setMenu(null)
@@ -406,6 +412,8 @@ export function PetOverlay(): JSX.Element {
   return (
     <div className="pet-layer">
       {bodies.current.map((b, i) => {
+        // 혼자 쓸 때(짝이 없을 때)는 상대 캐릭터를 띄우지 않는다
+        if (b.who === 'partner' && !paired) return null
         const f = frames[b.who]
         const m = b.mode
         let src = f[F.idle]
@@ -466,12 +474,12 @@ export function PetOverlay(): JSX.Element {
           {menu === 'me' ? (
             <>
               <button onClick={openInput}>말하기</button>
-              <button onClick={sendHeart}>하트 보내기</button>
+              {paired && <button onClick={sendHeart}>하트 보내기</button>}
               <button onClick={() => (act('wave'), setMenu(null))}>손 흔들기</button>
               <button onClick={() => (act('jump'), setMenu(null))}>점프</button>
               <button onClick={() => (act('sit', 30000), setMenu(null))}>앉기</button>
               <button onClick={() => (act(mb.mode === 'sleep' ? 'wave' : 'sleep', mb.mode === 'sleep' ? 0 : 10 * 60000), setMenu(null))}>{mb.mode === 'sleep' ? '일어나기' : '잠자기'}</button>
-              <button
+              {paired && <button
                 onClick={() => {
                   const b = meB()
                   b.target = Math.max(0, Math.min(span(), pb.x + (pb.x > b.x ? -H * 0.75 : H * 0.75)))
@@ -481,7 +489,7 @@ export function PetOverlay(): JSX.Element {
                 }}
               >
                 옆으로 가기
-              </button>
+              </button>}
               <button onClick={() => (setMenu(null), void window.api.openChatWindow())}>대화 창</button>
             </>
           ) : (
@@ -512,7 +520,7 @@ export function PetOverlay(): JSX.Element {
               void window.api.typing()
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (isEnter(e) && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
                 send()
               }

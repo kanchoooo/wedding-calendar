@@ -68,3 +68,22 @@ export function toIcs(events: IcsEvent[], calName = '웨딩캘린더'): string {
   lines.push('END:VCALENDAR')
   return lines.join('\r\n') + '\r\n'
 }
+
+/** 휴대폰 카메라로 찍으면 「캘린더에 추가」가 뜨는 QR 글 (VEVENT 하나) */
+export function veventText(e: IcsEvent): string {
+  const lines = ['BEGIN:VEVENT', `SUMMARY:${esc(e.title).slice(0, 120)}`]
+  const tm = parseTime(e.time)
+  if (tm) {
+    const [h, m] = tm
+    const start = `${d8(e.date)}T${String(h).padStart(2, '0')}${String(m).padStart(2, '0')}00`
+    const endMin = h * 60 + m + (e.minutes ?? 60)
+    const endDay = endMin >= 1440 ? addDays(e.date, 1) : e.date
+    const em = endMin % 1440
+    lines.push(`DTSTART:${start}`, `DTEND:${d8(endDay)}T${String(Math.floor(em / 60)).padStart(2, '0')}${String(em % 60).padStart(2, '0')}00`)
+  } else {
+    lines.push(`DTSTART;VALUE=DATE:${d8(e.date)}`, `DTEND;VALUE=DATE:${d8(addDays(e.date, 1))}`)
+  }
+  if (e.memo) lines.push(`LOCATION:${esc(e.memo).slice(0, 120)}`)
+  lines.push('END:VEVENT')
+  return lines.join('\n')
+}

@@ -28,6 +28,8 @@ export interface LocalSettings {
   recentEmoji: string
   /** 화면 캐릭터 띄우기 */
   petsOn: boolean
+  /** 아직 사람이 캐릭터를 켜고 끈 적이 없음 → 상대와 처음 연결되면 저절로 켬 */
+  petsAuto: boolean
   /** 캐릭터 키(px) */
   petSize: number
 }
@@ -45,7 +47,8 @@ export const DEFAULT_LOCAL: LocalSettings = {
   chatBg: 'plain',
   chatOnTop: false,
   recentEmoji: '',
-  petsOn: true,
+  petsOn: false,
+  petsAuto: true,
   petSize: 120
 }
 
@@ -196,6 +199,8 @@ export interface MainApi {
   petSend: (state: PetWire) => void
   /** 시험 전용: 내 캐릭터에게 행동 시키기 (WC_HEADLESS 일 때만 동작) */
   testPet: (action: string) => void
+  /** 시험 전용: 다음 「파일 고르기」에 돌려줄 경로 */
+  testSetOpen: (paths: string[]) => void
   onTestPet: (cb: (action: string) => void) => () => void
   onPartnerPet: (cb: (state: PetWire) => void) => () => void
   onAway: (cb: (away: boolean) => void) => () => void

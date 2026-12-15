@@ -7,8 +7,9 @@ import { hasDate, me, ownerLabel, refDate, useProfile, type Profile } from '@/st
 import { fairHref, useFairs, spanDays, type Fair } from '@/data/feeds'
 import { useCheckItems } from './Checklist'
 import { Icon } from '@/common/icons'
-import { Modal, Seg, toast } from '@/common/ui'
-import { toIcs } from '@/common/ics'
+import { Modal, Seg, toast, isEnter } from '@/common/ui'
+import { toIcs, veventText, type IcsEvent } from '@/common/ics'
+import QRCode from 'qrcode'
 import { man } from '@/common/format'
 import { go } from '@/app/router'
 
@@ -45,6 +46,7 @@ export function Calendar(): JSX.Element {
   const [month, setMonth] = useState(monthStart(today))
   const [edit, setEdit] = useState<(Ev & { id: string }) | null>(null)
   const [fairDay, setFairDay] = useState<{ d: Ymd; fs: Fair[] } | null>(null)
+  const [phone, setPhone] = useState(false)
   const events = useRows<Ev>('events')
   const exps = useRows<Exp>('expenses')
   const items = useCheckItems()
@@ -66,7 +68,7 @@ export function Calendar(): JSX.Element {
       push(e.date, { key: e.id, kind: 'ev', title: (e.time ? e.time + ' ' : '') + (e.title ?? ''), cls, onClick: () => setEdit({ ...e }) })
     }
     for (const x of exps) if (isYmd(x.due) && !x.paid) push(x.due, { key: x.id, kind: 'pay', title: `${x.title ?? '결제'} ${x.amount ? man(x.amount) : ''}`, cls: 'c-pay', onClick: () => go('budget') })
-    for (const it of items) if (!it.hidden && (it.status === 'todo' || it.status === 'doing')) push(it.due, { key: it.id, kind: 'due', title: it.title, cls: 'c-due', onClick: () => go('checklist/' + it.id) })
+    for (const it of items) if (!it.hidden && (wd || it.dueSet) && (it.status === 'todo' || it.status === 'doing')) push(it.due, { key: it.id, kind: 'due', title: it.title, cls: 'c-due', onClick: () => go('checklist/' + it.id) })
     if (local.calendarFairs) {
       // 박람회는 옅게, 하루에 한 줄로 묶는다 (기획서 1절: 목록은 3곳까지)
       const taken = new Set(events.map((e) => e.fair).filter(Boolean))
@@ -122,8 +124,8 @@ export function Calendar(): JSX.Element {
           <input type="checkbox" checked={local.calendarFairs} onChange={(e) => void setLocal({ calendarFairs: e.target.checked })} />
           박람회 보기
         </label>
-        <button className="btn small" onClick={() => void exportIcs()}>
-          <Icon name="download" size={15} /> 달력 파일(.ics)
+        <button className="btn small" onClick={() => setPhone(true)}>
+          <Icon name="phone" size={15} /> 휴대폰 달력으로
         </button>
         <button className="btn primary small" onClick={() => setEdit({ id: newId(), date: today, who: 'both' })}>
           <Icon name="plus" size={15} /> 일정
@@ -156,6 +158,7 @@ export function Calendar(): JSX.Element {
       {view === 'list' && <ListView today={today} byDay={byDay} />}
       {view === 'timeline' && <Timeline today={today} wd={wd} byDay={byDay} />}
       {edit && <EventModal ev={edit} p={p} onClose={() => setEdit(null)} />}
+      {phone && <ToPhone today={today} wd={wd} weddingTime={p.weddingTime ?? null} events={events} exps={exps} onFile={() => void exportIcs()} onClose={() => setPhone(false)} />}
       {fairDay && (
         <Modal title={`${fmtLong(fairDay.d)} 박람회`} onClose={() => setFairDay(null)}>
           {fairDay.fs.map((f) => (
@@ -296,6 +299,64 @@ function Timeline({ today, wd, byDay }: { today: Ymd; wd: Ymd | null; byDay: Map
   )
 }
 
+/** 휴대폰 달력으로: 하나씩 QR(카메라로 찍으면 캘린더에 추가) · 한꺼번에 .ics 파일 */
+function ToPhone({ today, wd, weddingTime, events, exps, onFile, onClose }: { today: Ymd; wd: Ymd | null; weddingTime: string | null; events: (Ev & { id: string })[]; exps: (Exp & { id: string })[]; onFile: () => void; onClose: () => void }): JSX.Element {
+  const list: IcsEvent[] = [
+    ...(wd && wd >= today ? [{ uid: 'wedding-day', title: '결혼식', date: wd, time: weddingTime, minutes: 120 }] : []),
+    ...events.filter((e) => isYmd(e.date) && e.date! >= today).map((e) => ({ uid: e.id, title: e.title ?? '일정', date: e.date!, time: e.time ?? null, memo: e.memo ?? null })),
+    ...exps.filter((x) => isYmd(x.due) && !x.paid && x.due! >= today).map((x) => ({ uid: 'pay-' + x.id, title: `${x.title ?? '결제'} 결제일`, date: x.due!, memo: x.amount ? man(x.amount) : null }))
+  ].sort((a, b) => (a.date < b.date ? -1 : 1))
+  const [qr, setQr] = useState<{ e: IcsEvent; url: string } | null>(null)
+  const show = async (e: IcsEvent): Promise<void> => setQr({ e, url: await QRCode.toDataURL(veventText(e), { margin: 1, width: 260, errorCorrectionLevel: 'M' }) })
+  return (
+    <Modal wide title="휴대폰 달력으로 보내기" onClose={onClose}>
+      <div className="phone-cal">
+        <div className="stack" style={{ gap: 10 }}>
+          <b>하나씩 QR 로</b>
+          <span className="hint">일정을 누르고 휴대폰 카메라로 QR 을 찍으면 「캘린더에 추가」가 떠요. 아이폰 카메라 · 갤럭시 카메라·구글 렌즈에서 돼요.</span>
+          <div className="list phone-list">
+            {list.length === 0 && <span className="sub small">앞으로 잡힌 일정이 없어요.</span>}
+            {list.slice(0, 60).map((e) => (
+              <button key={e.uid} className={`li rel${qr?.e.uid === e.uid ? ' on' : ''}`} onClick={() => void show(e)}>
+                <span className="num" style={{ width: 96 }}>
+                  {fmtShort(e.date)}
+                </span>
+                <span className="grow ellipsis">
+                  {e.time ? e.time + ' ' : ''}
+                  {e.title}
+                </span>
+                <Icon name="chevronRight" size={14} />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="phone-qr">
+          {qr ? (
+            <>
+              <img src={qr.url} alt="휴대폰으로 찍는 QR" />
+              <b className="small">{qr.e.title}</b>
+              <span className="muted small">{fmtLong(qr.e.date)}</span>
+            </>
+          ) : (
+            <span className="muted small">왼쪽에서 일정을 고르면 QR 이 나와요</span>
+          )}
+        </div>
+      </div>
+      <div className="phone-file">
+        <div className="grow">
+          <b>한꺼번에 파일로</b>
+          <p className="hint" style={{ margin: '4px 0 0' }}>
+            달력 파일(.ics)을 저장한 뒤 카카오톡 「나와의 채팅」이나 메일로 휴대폰에 보내 열면 모든 일정이 한 번에 들어가요. 구글 캘린더는 웹에서 「설정 → 가져오기」로도 넣을 수 있어요.
+          </p>
+        </div>
+        <button className="btn primary" onClick={onFile}>
+          <Icon name="download" size={15} /> 달력 파일 저장
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
 function monthLeft(mo: Ymd, wd: Ymd): string {
   const [y1, m1] = parts(mo)
   const [y2, m2] = parts(wd)
@@ -341,7 +402,7 @@ function EventModal({ ev, p, onClose }: { ev: Ev & { id: string }; p: Profile; o
       <div className="stack">
         <div className="field">
           <label>무엇</label>
-          <input className="input" autoFocus value={v.title ?? ''} placeholder="예: 드레스 가봉" onChange={(e) => setV({ ...v, title: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && save()} />
+          <input className="input" autoFocus value={v.title ?? ''} placeholder="예: 드레스 가봉" onChange={(e) => setV({ ...v, title: e.target.value })} onKeyDown={(e) => isEnter(e) && save()} />
         </div>
         <div className="row" style={{ gap: 12 }}>
           <div className="field">

@@ -1,4 +1,5 @@
 import { useState, type JSX } from 'react'
+import { isEnter } from '@/common/ui'
 import { newId } from '@shared/db'
 import { db, useRows } from '@/store/db'
 import { partnerName, useProfile, me } from '@/store/profile'
@@ -39,7 +40,7 @@ export function Comments({ target, label }: { target: string; label: string }): 
           placeholder="댓글 남기기"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) send()
+            if (isEnter(e) && !e.nativeEvent.isComposing) send()
           }}
         />
         <button className="btn" onClick={send} disabled={!text.trim()}>

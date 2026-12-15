@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, powerMonitor, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, Notification, powerMonitor, shell, Tray } from 'electron'
 import { copyFileSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { Col, Json, Op } from '@shared/db'
@@ -17,6 +17,7 @@ import { Alerts } from './alerts'
 import { Uploads } from './uploads'
 import { linkPreview } from './linkpreview'
 import { MiniWindows } from './mini'
+import { openDialog, registerTestDialogs, saveDialog } from './dialogs'
 import { Pets } from './pets'
 import { exportXlsx, importXlsx, type Sheet } from './xlsx'
 
@@ -203,7 +204,7 @@ function trayMenu(): Menu {
       type: 'checkbox',
       checked: store.local.petsOn,
       click: (item) => {
-        const s = store.localSet({ petsOn: item.checked })
+        const s = store.localSet({ petsOn: item.checked, petsAuto: false })
         pets.set(s.petsOn && s.onboarded)
         toAll('local:change', s)
       }
@@ -342,12 +343,12 @@ function registerIpc(): void {
   })
   handle('backup:openFolder', () => shell.openPath(backups.dir))
   handle('backup:export', async () => {
-    const r = await dialog.showOpenDialog(mainWin!, { title: '백업을 넣을 폴더 고르기', properties: ['openDirectory', 'createDirectory'] })
+    const r = await openDialog(mainWin!, { title: '백업을 넣을 폴더 고르기', properties: ['openDirectory', 'createDirectory'] })
     if (r.canceled || !r.filePaths[0]) return null
     return backups.exportTo(r.filePaths[0])
   })
   handle('backup:import', async () => {
-    const r = await dialog.showOpenDialog(mainWin!, { title: '웨딩캘린더 백업 폴더 고르기', properties: ['openDirectory'] })
+    const r = await openDialog(mainWin!, { title: '웨딩캘린더 백업 폴더 고르기', properties: ['openDirectory'] })
     if (r.canceled || !r.filePaths[0]) return false
     backups.importFrom(r.filePaths[0])
     relaunch()
@@ -361,14 +362,14 @@ function registerIpc(): void {
   })
   handle('app:openInApp', (url: string, title: string) => openInApp(url, title))
   handle('app:saveFile', async (name: string, data: string | Uint8Array, filters?: { name: string; extensions: string[] }[]) => {
-    const r = await dialog.showSaveDialog(mainWin!, { defaultPath: join(app.getPath('downloads'), name), filters })
+    const r = await saveDialog(mainWin!, { defaultPath: join(app.getPath('downloads'), name), filters })
     if (r.canceled || !r.filePath) return null
     writeFileSync(r.filePath, typeof data === 'string' ? data : Buffer.from(data))
     return r.filePath
   })
   handle('app:printToPdf', async (name: string) => {
     if (!mainWin) return null
-    const r = await dialog.showSaveDialog(mainWin, { defaultPath: join(app.getPath('downloads'), name), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    const r = await saveDialog(mainWin, { defaultPath: join(app.getPath('downloads'), name), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
     if (r.canceled || !r.filePath) return null
     const pdf = await mainWin.webContents.printToPDF({ printBackground: true, pageSize: 'A4' })
     writeFileSync(r.filePath, pdf)
@@ -384,7 +385,7 @@ function registerIpc(): void {
   handle('forms:save', async (name: string) => {
     const src = formPath(String(name))
     if (!src) return null
-    const r = await dialog.showSaveDialog(mainWin!, { defaultPath: join(app.getPath('downloads'), name === 'wedding-tickets.pdf' ? '식권·주차권 인쇄 양식.pdf' : '축의금 장부.xlsx') })
+    const r = await saveDialog(mainWin!, { defaultPath: join(app.getPath('downloads'), name === 'wedding-tickets.pdf' ? '식권·주차권 인쇄 양식.pdf' : '축의금 장부.xlsx') })
     if (r.canceled || !r.filePath) return null
     copyFileSync(src, r.filePath)
     return r.filePath
@@ -420,7 +421,7 @@ function registerIpc(): void {
     const ph = media.photo(String(photoId))
     if (!ph?.sha) return null
     const win = BrowserWindow.getFocusedWindow() ?? mainWin
-    const r = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('downloads'), String((ph as { name?: string }).name ?? `${ph.sha.slice(0, 8)}.${ph.ext}`)) })
+    const r = await saveDialog(win!, { defaultPath: join(app.getPath('downloads'), String((ph as { name?: string }).name ?? `${ph.sha.slice(0, 8)}.${ph.ext}`)) })
     if (r.canceled || !r.filePath) return null
     copyFileSync(media.pathOf(ph), r.filePath)
     return r.filePath
@@ -429,7 +430,7 @@ function registerIpc(): void {
   handle('app:notify', (title: string, body: string, route?: string) => notify(String(title), String(body), route))
   // 사진
   handle('media:pick', async () => {
-    const r = await dialog.showOpenDialog((BrowserWindow.getFocusedWindow() ?? mainWin)!, { title: '사진 고르기', properties: ['openFile', 'multiSelections'], filters: [{ name: '사진·PDF', extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'gif', 'pdf'] }] })
+    const r = await openDialog((BrowserWindow.getFocusedWindow() ?? mainWin)!, { title: '사진 고르기', properties: ['openFile', 'multiSelections'], filters: [{ name: '사진·PDF', extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'gif', 'pdf'] }] })
     return r.canceled ? [] : r.filePaths
   })
   handle('media:open', (photoId: string) => {
@@ -607,9 +608,16 @@ app.whenReady().then(() => {
   })
   pairing.onChange((p) => {
     toAll('pair:change', p)
+    // 상대와 처음 연결되면 캐릭터를 저절로 켠다 (사람이 직접 끈 적이 없을 때만)
+    if (p.partnerDev && store.local.petsAuto && !store.local.petsOn) {
+      const s = store.localSet({ petsOn: true, petsAuto: false })
+      pets.set(s.petsOn && s.onboarded)
+      toAll('local:change', s)
+    }
     buildTrayMenu()
   })
   registerIpc()
+  registerTestDialogs()
   buildAppMenu()
   createMainWindow()
   createSyncWindow()

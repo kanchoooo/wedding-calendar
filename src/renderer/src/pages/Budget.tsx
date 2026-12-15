@@ -5,7 +5,7 @@ import { db, todayYmd, useRows } from '@/store/db'
 import { ownerLabel, useProfile, type Profile } from '@/store/profile'
 import { ensureCats, KIND_KO, METHOD_KO, PAYER_KO, type Cat, type Expense, type Method, type PayKind, type Payer } from '@/data/budget'
 import { Icon } from '@/common/icons'
-import { Modal, Seg, toast } from '@/common/ui'
+import { Modal, Seg, toast, isEnter } from '@/common/ui'
 import { commas, man, parseWon, won } from '@/common/format'
 import { go } from '@/app/router'
 
@@ -322,7 +322,7 @@ function PlanInput({ value, onSave }: { value: number; onSave: (v: number | null
         const n = parseWon(v)
         onSave(n ? n * 10000 : null)
       }}
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      onKeyDown={(e) => isEnter(e) && (e.target as HTMLInputElement).blur()}
     />
   )
 }

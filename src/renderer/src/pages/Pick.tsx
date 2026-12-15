@@ -8,7 +8,7 @@ import { pickFairs, useFairs } from '@/data/feeds'
 import { FairLines } from '@/common/FairBox'
 import { Comments } from '@/common/Comments'
 import { Icon } from '@/common/icons'
-import { Empty, Modal, Seg, Stars, TextField, toast } from '@/common/ui'
+import { Empty, Modal, Seg, Stars, TextField, toast, isEnter } from '@/common/ui'
 import { commas, euro, man, parseWon } from '@/common/format'
 import { go } from '@/app/router'
 import { BestThree, GroupByTime, HALL_QUESTIONS, Thumb, Viewer, type AlbumType, type PhotoRow } from './Album'
@@ -139,6 +139,7 @@ function CategoryView({ cat, vendors, photos, links }: { cat: PickCat; vendors: 
   const [view, setView] = useState<'cards' | 'table'>('cards')
   const [name, setName] = useState('')
   const [showDropped, setShowDropped] = useState(false)
+  const [del, setDel] = useState<(Vendor & { id: string }) | null>(null)
   const guests = p.guests ?? 0
   const live = vendors.filter((v) => v.status !== 'dropped' || showDropped).sort((a, b) => (a.status === 'decided' ? -1 : b.status === 'decided' ? 1 : (b._t as number) - (a._t as number)))
   const dropped = vendors.filter((v) => v.status === 'dropped').length
@@ -178,7 +179,7 @@ function CategoryView({ cat, vendors, photos, links }: { cat: PickCat; vendors: 
         )}
       </div>
       <div className="row" style={{ gap: 8, marginBottom: 16 }}>
-        <input className="input" style={{ maxWidth: 340 }} value={name} placeholder={`${cat.name} 업체 이름 (예: ${example(cat.key)})`} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} />
+        <input className="input" style={{ maxWidth: 340 }} value={name} placeholder={`${cat.name} 업체 이름 (예: ${example(cat.key)})`} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => isEnter(e) && void add()} />
         <button className="btn primary" disabled={!name.trim()} onClick={() => void add()}>
           <Icon name="plus" size={15} /> 업체 넣기
         </button>
@@ -194,7 +195,17 @@ function CategoryView({ cat, vendors, photos, links }: { cat: PickCat; vendors: 
             const nPh = photos.filter((x) => x.album === v.id).length
             const nLn = links.filter((x) => x.vendor === v.id).length
             return (
-              <button key={v.id} className={`vcard card st-${v.status ?? 'idea'}`} onClick={() => go(`pick/${cat.key}/${v.id}`)}>
+              <div key={v.id} role="button" tabIndex={0} className={`vcard card st-${v.status ?? 'idea'}`} onClick={() => go(`pick/${cat.key}/${v.id}`)}>
+                <button
+                  className="vdel"
+                  title="이 업체 지우기"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setDel(v)
+                  }}
+                >
+                  <Icon name="trash" size={15} />
+                </button>
                 <div className="vcover">{c ? <img src={c} alt="" /> : <Icon name="album" size={28} />}</div>
                 <div className="vmeta">
                   <div className="row" style={{ gap: 6 }}>
@@ -212,14 +223,55 @@ function CategoryView({ cat, vendors, photos, links }: { cat: PickCat; vendors: 
                     </span>
                   </div>
                 </div>
-              </button>
+              </div>
             )
           })}
         </div>
       ) : (
         <CompareTable cat={cat} vendors={live} photos={photos} links={links} p={p} />
       )}
+      {del && <DeleteVendor v={del} onClose={() => setDel(null)} />}
     </div>
+  )
+}
+
+/** 업체 지우기: 넣어 둔 것이 있으면 무엇이 같이 지워지는지 보여 주고 한 번 더 묻는다 */
+export function DeleteVendor({ v, onClose, after }: { v: Vendor & { id: string }; onClose: () => void; after?: () => void }): JSX.Element {
+  const nPh = db.rows<PhotoRow>('photos').filter((x) => x.album === v.id).length
+  const nLn = db.rows<LinkRow>('links').filter((x) => x.vendor === v.id).length
+  const filled = Object.entries(v).filter(([k, x]) => !['id', '_t', 'name', 'type', 'status', 'item', 'visit', 'record'].includes(k) && x !== null && x !== '' && x !== undefined).length
+  const what = [nPh && `사진 ${nPh}장`, nLn && `링크 ${nLn}개`, filled && `적어 둔 정보 ${filled}칸`].filter(Boolean).join(', ')
+  const go2 = (): void => {
+    void db.remove('albums', v.id)
+    for (const l of db.rows<LinkRow>('links').filter((x) => x.vendor === v.id)) void db.remove('links', l.id)
+    toast(`${v.name ?? '업체'}를 지웠어요`)
+    onClose()
+    after?.()
+  }
+  if (!what) {
+    // 내용이 없으면 바로
+    setTimeout(go2, 0)
+    return <></>
+  }
+  return (
+    <Modal
+      title={`「${v.name}」를 지울까요?`}
+      onClose={onClose}
+      foot={
+        <>
+          <button className="btn" onClick={onClose}>
+            그만두기
+          </button>
+          <button className="btn primary danger-fill" onClick={go2}>
+            지우기
+          </button>
+        </>
+      }
+    >
+      <p className="sub" style={{ margin: 0 }}>
+        {what}이 함께 지워져요. 상대 PC 에서도 지워져요.
+      </p>
+    </Modal>
   )
 }
 
@@ -316,7 +368,7 @@ export async function decide(v: Vendor & { id: string }, cat: PickCat): Promise<
   const exist = db.rows<{ vendor?: string }>('records').find((r) => r.vendor === v.id)
   if (exist) return go('records/' + exist.id)
   const rid = newId()
-  const p = db.row<{ guests?: number }>('profile', 'main')
+  const p = db.row<{ guests?: number; weddingDate?: string; weddingTime?: string }>('profile', 'main')
   const patch: Record<string, Json> = {
     kind: cat.rec,
     name: v.name ?? '',
@@ -326,7 +378,7 @@ export async function decide(v: Vendor & { id: string }, cat: PickCat): Promise<
     total: vendorTotal(v, cat, p?.guests ?? 0),
     memo: [v.pros && `좋은 점: ${v.pros}`, v.cons && `아쉬운 점: ${v.cons}`, v.memo].filter(Boolean).join('\n') || null
   }
-  if (cat.key === 'hall') Object.assign(patch, { meal: money(v.meal), minGuests: money(v.minGuests), rental: money(v.rental) })
+  if (cat.key === 'hall') Object.assign(patch, { meal: money(v.meal), minGuests: money(v.minGuests), rental: money(v.rental), date: p?.weddingDate ?? null, time: p?.weddingTime ?? null })
   if (cat.key === 'honeymoon') patch.dest = v.name ?? null
   if (cat.key === 'house') patch.address = (v.address as string) ?? null
   await db.setMany([
@@ -348,6 +400,7 @@ function VendorView({ id, cat: cat0 }: { id: string; cat: PickCat }): JSX.Elemen
   const [slot, setSlot] = useState('all')
   const [view, setView] = useState<string | null>(null)
   const [sketch, setSketch] = useState(false)
+  const [del, setDel] = useState(false)
   const [, setReady] = useState(0)
   useEffect(() => window.api.onMediaReady(() => setReady((n) => n + 1)), [])
   if (!v) return <div className="pick-body sub">지운 업체예요.</div>
@@ -393,15 +446,8 @@ function VendorView({ id, cat: cat0 }: { id: string; cat: PickCat }): JSX.Elemen
             </option>
           ))}
         </select>
-        <button
-          className="btn ghost small danger"
-          onClick={() => {
-            void db.remove('albums', id)
-            go('pick/' + cat.key)
-          }}
-          title="업체 지우기"
-        >
-          <Icon name="trash" size={14} />
+        <button className="btn small danger" onClick={() => setDel(true)}>
+          <Icon name="trash" size={14} /> 업체 지우기
         </button>
       </div>
       <div className="vbody">
@@ -532,6 +578,7 @@ function VendorView({ id, cat: cat0 }: { id: string; cat: PickCat }): JSX.Elemen
       </div>
       {view && <Viewer ids={list.map((x) => x.id)} start={view} onClose={() => setView(null)} albumType={(cat.key === 'hall' || cat.key === 'dress' ? cat.key : 'etc') as AlbumType} />}
       {sketch && <Sketch albumId={id} onClose={() => setSketch(false)} />}
+      {del && <DeleteVendor v={{ ...v, id } as Vendor & { id: string }} onClose={() => setDel(false)} after={() => go('pick/' + cat.key)} />}
     </div>
   )
 }
@@ -555,9 +602,26 @@ function FieldRow({ f, v, onSave }: { f: PickField; v: Vendor; onSave: (x: Json)
   )
 }
 
+/** 같은 링크인지 (끝의 / · # · utm 같은 추적 값은 무시) */
+export function sameUrl(a: string, b: string): boolean {
+  const n = (x: string): string => {
+    try {
+      const u = new URL(x.trim())
+      for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|igshid|si$)/.test(k)) u.searchParams.delete(k)
+      u.hash = ''
+      return (u.host.replace(/^www\./, '') + u.pathname.replace(/\/+$/, '') + (u.search || '')).toLowerCase()
+    } catch {
+      return x.trim().toLowerCase()
+    }
+  }
+  return n(a) === n(b)
+}
+
 async function addLink(vendor: string | null, raw: string): Promise<void> {
   const u = raw.trim().match(/https?:\/\/\S+/)?.[0]
   if (!u) return toast('http 로 시작하는 주소를 넣어 주세요')
+  const same = db.rows<LinkRow>('links').find((l) => l.url && sameUrl(l.url, u) && (l.vendor ?? null) === vendor)
+  if (same) return toast('이미 저장한 링크예요')
   const id = newId()
   await db.set('links', id, { url: u.slice(0, 2000), title: u, vendor, by: db.dev })
   const pv = await window.api.linkPreview(u)
@@ -580,7 +644,7 @@ function LinkAdder({ vendor }: { vendor: string }): JSX.Element {
         value={url}
         placeholder="후기·인스타·홈페이지 링크 붙여 넣기"
         onChange={(e) => setUrl(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && url.trim() && void save(url)}
+        onKeyDown={(e) => isEnter(e) && url.trim() && void save(url)}
         onPaste={(e) => {
           const t = e.clipboardData.getData('text')
           if (/^https?:\/\//.test(t.trim())) {

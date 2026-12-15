@@ -1,9 +1,12 @@
-import { useMemo, type JSX } from 'react'
-import { addDays, dday, diffDays, fmtLong, fmtShort, isYmd, type Ymd } from '@shared/date'
+import { useMemo, useState, type JSX } from 'react'
+import { addDays, addMonths, dday, diffDays, fmtLong, fmtShort, isYmd, monthStart, type Ymd } from '@shared/date'
+import { candidates, topPicks } from '@shared/kcal'
+import { newId } from '@shared/db'
 import { createdBy, type Col } from '@shared/db'
 import { db, setLocal, todayYmd, useDbVersion, useLocal, useRows } from '@/store/db'
-import { checkItems, hasDate, nowTodo, partnerName, progress, refDate, useProfile, type CheckItem } from '@/store/profile'
+import { checkItems, hasDate, nowTodo, partnerName, progress, refDate, setProfile, useProfile, type CheckItem } from '@/store/profile'
 import { useFairs, useFaq, pickFairs, weekendOf, type FaqItem } from '@/data/feeds'
+import { toast } from '@/common/ui'
 import type { FairKind } from '@/data/checklist'
 import { FairLines } from '@/common/FairBox'
 import { FaqList } from '@/common/FaqView'
@@ -13,6 +16,13 @@ import { go } from '@/app/router'
 import { StatusDot } from './Checklist'
 
 export function Home(): JSX.Element {
+  const p = useProfile()
+  // 결혼 날짜를 아직 안 정했으면 기한·할 일 없이 부담 없는 카드만 (2026-12-15 사용자)
+  if (!hasDate(p)) return <NoDateHome />
+  return <DatedHome />
+}
+
+function DatedHome(): JSX.Element {
   const p = useProfile()
   const today = todayYmd()
   const over = useRows<Record<string, never>>('checklist')
@@ -92,7 +102,7 @@ function TodoLine({ it, today }: { it: CheckItem; today: Ymd }): JSX.Element {
       <button className="linkbtn grow ellipsis" style={{ color: 'var(--text)', textAlign: 'left' }} onClick={() => go('checklist/' + it.id)}>
         {it.title}
       </button>
-      <span className={`tag ${late ? 'red' : 'amber'}`}>{late ? `${fmtShort(it.due)} 지남` : `${fmtShort(it.due)}까지`}</span>
+      <span className={`tag ${late ? 'accent' : 'amber'}`} title={late ? `권하는 때는 ${fmtShort(it.due)}였어요` : undefined}>{late ? '지금 하면 좋아요' : `${fmtShort(it.due)}까지`}</span>
     </div>
   )
 }
@@ -279,6 +289,134 @@ function StageFaq({ todo }: { todo: CheckItem[] }): JSX.Element {
         </button>
       </div>
       <FaqList items={list.slice(0, 3)} />
+    </div>
+  )
+}
+
+// ───────── 날짜 미정 대시보드 ─────────
+
+const TALK: { k: string; title: string; ask: string; done: (p: ReturnType<typeof useProfile>) => string | null }[] = [
+  { k: 'when', title: '언제쯤이 좋을까', ask: '우리 결혼식은 언제쯤(계절·연도)이 좋을지 이야기해 볼까?', done: (p) => (p.approxMonth ? `${p.approxMonth.slice(0, 4)}년 ${Number(p.approxMonth.slice(5))}월쯤` : null) },
+  { k: 'where', title: '어디서 할까', ask: '결혼식은 어느 지역에서 하면 좋을까?', done: (p) => p.region ?? null },
+  { k: 'guests', title: '몇 명쯤 부를까', ask: '하객은 대략 몇 명쯤 될까? 양가 합쳐서 생각해 보자', done: (p) => (p.guests ? `${p.guests}명쯤` : null) },
+  { k: 'budget', title: '대략 얼마쯤 쓸까', ask: '결혼 준비에 대략 얼마쯤 쓰면 좋을지 이야기해 볼까?', done: (p) => (p.budget ? man(p.budget) : null) },
+  { k: 'style', title: '어떤 분위기가 좋을까', ask: '호텔·하우스·야외·작은 결혼식 중에 어떤 분위기가 끌려?', done: () => null }
+]
+
+function NoDateHome(): JSX.Element {
+  const p = useProfile()
+  const today = todayYmd()
+  const faq = useFaq()
+  const fairs = useFairs()
+  const local = useLocal()
+  const [date, setDate] = useState('')
+  const [entering, setEntering] = useState(false)
+  // 추천 날짜: 대략 정한 달이 있으면 그 달부터, 없으면 8개월 뒤부터 반년 동안 「하객 오기 편한 날」
+  const start = p.approxMonth ? `${p.approxMonth}-01` : addMonths(monthStart(today), 8)
+  const picks = topPicks(candidates({ start, months: 6, sat: true, sun: true, hol: true, sonOnly: false, max: addMonths(today, 36) }), 'guest').slice(0, 3)
+  const [sat, sun] = weekendOf(today)
+  const fair = local.homeFairsCollapsed ? [] : pickFairs(fairs, { from: sat, to: sun, kinds: ['wedding'], region: p.region ?? null, limit: 1, place: 'home' })
+  const first = faq ? ['A01', 'A02', 'A03', 'A04'].map((id) => faq.items.find((i) => i.id === id)).filter((x): x is NonNullable<typeof x> => !!x) : []
+  return (
+    <div className="page">
+      <div className="card pad nd-hero">
+        <div className="grow">
+          <h2>결혼 날짜부터 천천히 정해 봐요</h2>
+          <p className="sub">날짜가 정해지면 해야 할 일과 일정이 저절로 계산돼요. 아직 몰라도 괜찮아요.{p.approxMonth ? ` 지금은 ${p.approxMonth.slice(0, 4)}년 ${Number(p.approxMonth.slice(5))}월쯤으로 생각하고 있어요.` : ''}</p>
+          {picks.length > 0 && (
+            <div className="nd-picks">
+              <span className="muted small">이런 날은 어때요</span>
+              {picks.map((d) => (
+                <button key={d} className="chip" onClick={() => go('wedding-date')}>
+                  {fmtLong(d)}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="row wrap" style={{ gap: 8, marginTop: 14 }}>
+            <button className="btn primary" onClick={() => go('wedding-date')}>
+              <Icon name="calendar" size={15} /> 결혼 날짜 고르기
+            </button>
+            {!entering ? (
+              <button className="btn" onClick={() => setEntering(true)}>
+                이미 정했어요
+              </button>
+            ) : (
+              <>
+                <input className="input" type="date" style={{ width: 170 }} value={date} min={today} onChange={(e) => setDate(e.target.value)} />
+                <button className="btn" disabled={!isYmd(date)} onClick={() => void setProfile({ weddingDate: date, approxMonth: null })}>
+                  저장
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+        <img className="nd-art" src={new URL('../assets/empty-records.png', import.meta.url).href} alt="" />
+      </div>
+
+      <div className="grid2" style={{ marginTop: 16 }}>
+        <div className="card pad">
+          <div className="card-h">
+            <h2>둘이 가볍게 이야기해 볼 것</h2>
+          </div>
+          <p className="sub small" style={{ margin: '-6px 0 8px' }}>
+            정답도 마감도 없어요. 생각나는 것부터 나눠 보세요.
+          </p>
+          <div className="list">
+            {TALK.map((t) => {
+              const d = t.done(p)
+              return (
+                <div key={t.k} className="li">
+                  <span className={`nd-dot${d ? ' on' : ''}`}>{d && <Icon name="check" size={13} />}</span>
+                  <span className="grow">
+                    {t.title}
+                    {d && <span className="muted small"> · {d}</span>}
+                  </span>
+                  <button
+                    className="btn ghost small"
+                    onClick={() => {
+                      void db.set('chat', newId(), { by: db.dev, kind: 'text', text: t.ask })
+                      toast('대화에 꺼내 두었어요')
+                    }}
+                  >
+                    대화에 꺼내기
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+          <button className="linkbtn small" style={{ marginTop: 8 }} onClick={() => go('settings')}>
+            정한 것은 설정에 적어 두기
+          </button>
+        </div>
+        <div className="stack" style={{ gap: 16 }}>
+          <div className="card pad">
+            <div className="card-h">
+              <h2>구경하듯 둘러보기</h2>
+              <button className="btn ghost small more" onClick={() => void setLocal({ homeFairsCollapsed: !local.homeFairsCollapsed })}>
+                {local.homeFairsCollapsed ? '펼치기' : '접기'}
+              </button>
+            </div>
+            {!local.homeFairsCollapsed && (
+              <>
+                <p className="sub small" style={{ margin: '-6px 0 4px' }}>
+                  웨딩박람회는 보러만 가도 돼요. 홀과 스드메 값이 어느 정도인지 감을 잡기 좋아요.
+                </p>
+                {fair.length > 0 && <FairLines fairs={fair} place="home" />}
+                <button className="linkbtn small" onClick={() => go('fairs')}>
+                  박람회 일정 보기
+                </button>
+              </>
+            )}
+          </div>
+          <div className="card pad">
+            <div className="card-h">
+              <h2>처음이라면 많이 묻는 것</h2>
+            </div>
+            <FaqList items={first} />
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

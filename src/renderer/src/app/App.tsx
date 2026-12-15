@@ -6,7 +6,7 @@ import { getLocal, setLocal, useLocal } from '@/store/db'
 import { go, useRoute } from './router'
 import { MENU_BOTTOM, MENU_TOP, PAGE_TITLE } from './menu'
 import { Pages } from './Pages'
-import { ToastHost } from '@/common/ui'
+import { ToastHost, isEnter } from '@/common/ui'
 import { Mini } from '@/mini/Mini'
 import { PetOverlay } from '@/pet/PetOverlay'
 
@@ -84,6 +84,9 @@ export function App(): JSX.Element {
         <header className="topbar">
           <h1>{PAGE_TITLE[page] ?? ''}</h1>
           <div className="spacer" />
+          <button className={`btn ghost small pet-toggle${local.petsOn ? ' on-pin' : ''}`} title={local.petsOn ? '바탕화면 캐릭터 숨기기' : '바탕화면 캐릭터 띄우기'} onClick={() => void setLocal({ petsOn: !local.petsOn, petsAuto: false })}>
+            <Icon name="paw" size={15} /> {local.petsOn ? '캐릭터 켬' : '캐릭터 끔'}
+          </button>
           <SyncPill pair={pair} sync={sync} />
           <div className="search-box">
             <Icon name="search" size={15} />
@@ -92,7 +95,7 @@ export function App(): JSX.Element {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && q.trim()) go('search/' + encodeURIComponent(q.trim()))
+                if (isEnter(e) && q.trim()) go('search/' + encodeURIComponent(q.trim()))
               }}
             />
           </div>
