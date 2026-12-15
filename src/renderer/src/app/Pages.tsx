@@ -7,16 +7,18 @@ import { Calendar } from '@/pages/Calendar'
 import { WeddingDate } from '@/pages/WeddingDate'
 import { Budget } from '@/pages/Budget'
 import { Records } from '@/pages/Records'
-import { Album } from '@/pages/Album'
-import { Compare } from '@/pages/Compare'
 import { Guests } from '@/pages/Guests'
-import { Links } from '@/pages/Links'
 import { Chat } from '@/pages/Chat'
 import { Fairs } from '@/pages/Fairs'
 import { Tools } from '@/pages/Tools'
 import { Faq } from '@/pages/Faq'
 import { Settings } from '@/pages/Settings'
 import { Search } from '@/pages/Search'
+import { Pick, catForItem } from '@/pages/Pick'
+import { normCat } from '@/data/pick'
+import { db } from '@/store/db'
+import { go } from './router'
+import { useEffect } from 'react'
 
 /** 화면 고르기 */
 export function Pages({ page, rest }: { page: string; rest: string[] }): JSX.Element {
@@ -35,14 +37,14 @@ export function Pages({ page, rest }: { page: string; rest: string[] }): JSX.Ele
       return <Budget rest={rest} />
     case 'records':
       return <Records rest={rest} />
+    case 'pick':
+      return <Pick rest={rest} />
     case 'album':
-      return <Album rest={rest} />
     case 'compare':
-      return <Compare rest={rest} />
+    case 'links':
+      return <Redirect page={page} rest={rest} />
     case 'guests':
       return <Guests />
-    case 'links':
-      return <Links rest={rest} />
     case 'chat':
       return <Chat />
     case 'fairs':
@@ -67,4 +69,19 @@ export function Pages({ page, rest }: { page: string; rest: string[] }): JSX.Ele
         </div>
       )
   }
+}
+
+/** 예전 앨범·비교·링크 주소 → 정하기 */
+function Redirect({ page, rest }: { page: string; rest: string[] }): JSX.Element {
+  useEffect(() => {
+    const r = rest[0] ?? ''
+    const m = /^new:(.+)$/.exec(r)
+    if (m) return go('pick/' + (catForItem(m[1]) ?? ''))
+    if (page === 'album' && r) {
+      const a = db.row<{ type?: string }>('albums', r)
+      return go(a ? `pick/${normCat(a.type)}/${r}` : 'pick')
+    }
+    go('pick')
+  }, [page, rest.join('/')])
+  return <div className="page" />
 }

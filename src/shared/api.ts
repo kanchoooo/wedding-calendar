@@ -26,6 +26,10 @@ export interface LocalSettings {
   chatOnTop: boolean
   /** 최근 쓴 이모티콘 */
   recentEmoji: string
+  /** 화면 캐릭터 띄우기 */
+  petsOn: boolean
+  /** 캐릭터 키(px) */
+  petSize: number
 }
 
 export const DEFAULT_LOCAL: LocalSettings = {
@@ -40,7 +44,9 @@ export const DEFAULT_LOCAL: LocalSettings = {
   lastRoute: 'home',
   chatBg: 'plain',
   chatOnTop: false,
-  recentEmoji: ''
+  recentEmoji: '',
+  petsOn: true,
+  petSize: 120
 }
 
 export interface AppInfo {
@@ -174,6 +180,10 @@ export interface MainApi {
   typing: () => Promise<void>
   onPartnerTyping: (cb: (at: number) => void) => () => void
   mediaSaveAs: (photoId: string) => Promise<string | null>
+  // 화면 캐릭터
+  petInteractive: (on: boolean) => void
+  petFocus: () => void
+  onPetBlur: (cb: () => void) => () => void
   // 휴대폰 업로드
   uploadOpen: () => Promise<string>
   uploadClose: () => Promise<void>

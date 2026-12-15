@@ -86,6 +86,7 @@ function Panel({ tab, sub }: { tab: string; sub?: string }): JSX.Element {
         <button className={`btn ghost icon${pinned ? ' on-pin' : ''}`} title={pinned ? '고정 풀기' : '다른 곳을 눌러도 열어 두기'} onClick={() => pin(!pinned)}>
           <Icon name="pin" size={16} />
         </button>
+        <PetToggle />
         <button className="btn ghost icon" title="웨딩캘린더 열기" onClick={() => void window.api.showMain()}>
           <Icon name="external" size={16} />
         </button>
@@ -216,7 +217,7 @@ function MiniChatPreview(): JSX.Element {
         {last.map((m) => (
           <div key={m.id} className={`mini-msg${m.by === db.dev ? ' mine' : ''}`}>
             {m.by !== db.dev && <Avatar dev={m.by ?? null} p={p} size={22} />}
-            <span className="mini-bub">{m.kind === 'photo' || m.refs?.length ? '사진' : m.kind === 'item' ? `항목 카드: ${m.label}` : m.text}</span>
+            <span className="mini-bub">{m.kind === 'sticker' ? '이모티콘' : m.kind === 'photo' || m.refs?.length ? '사진' : m.kind === 'item' ? `항목 카드: ${m.label}` : m.text}</span>
             <span className="muted" style={{ fontSize: 10.5 }}>
               {stampKo(m._t).replace(/^\d+월 \d+일 /, '')}
             </span>
@@ -439,5 +440,14 @@ function PhoneQr({ onPin }: { onPin: (on: boolean) => void }): JSX.Element {
         </button>
       )}
     </div>
+  )
+}
+
+function PetToggle(): JSX.Element {
+  const local = useLocal()
+  return (
+    <button className={`btn ghost icon${local.petsOn ? ' on-pin' : ''}`} title={local.petsOn ? '화면 캐릭터 숨기기' : '화면 캐릭터 띄우기'} onClick={() => void setLocal({ petsOn: !local.petsOn })}>
+      <Icon name="paw" size={16} />
+    </button>
   )
 }

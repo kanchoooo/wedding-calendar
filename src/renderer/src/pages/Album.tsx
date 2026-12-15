@@ -237,7 +237,7 @@ function NewAlbum({ item, onClose, presetIds }: { item?: string; onClose: () => 
 }
 
 /** 여러 장을 한꺼번에 넣으면 찍은 시각 사이가 40분 넘게 벌어진 곳에서 나눠 홀별로 묶자고 제안한다 */
-function GroupByTime({ ids, onClose }: { ids: string[]; onClose: () => void }): JSX.Element {
+export function GroupByTime({ ids, onClose }: { ids: string[]; onClose: () => void }): JSX.Element {
   const photos = useRows<PhotoRow>('photos')
   const albums = useRows<AlbumRow>('albums').filter((a) => !a.id.startsWith('rec-'))
   const mine = photos.filter((p) => ids.includes(p.id) && p.album === 'inbox').sort((a, b) => ((a.takenAt ?? '') < (b.takenAt ?? '') ? -1 : 1))
@@ -442,7 +442,7 @@ function confirmDelete(n: number): boolean {
   return false
 }
 
-function Thumb({ p, onClick }: { p: PhotoRow & { id: string }; onClick: () => void }): JSX.Element {
+export function Thumb({ p, onClick }: { p: PhotoRow & { id: string }; onClick: () => void }): JSX.Element {
   const hearts = Object.entries(p).filter(([k, v]) => k.startsWith('heart.') && v === true).length
   const stars = Object.entries(p)
     .filter(([k, v]) => k.startsWith('stars.') && typeof v === 'number' && v > 0)
@@ -524,7 +524,7 @@ function HallInfo({ a, id }: { a: AlbumRow; id: string }): JSX.Element {
   )
 }
 
-function BestThree({ photos }: { photos: (PhotoRow & { id: string })[] }): JSX.Element {
+export function BestThree({ photos }: { photos: (PhotoRow & { id: string })[] }): JSX.Element {
   const best = photos.filter((p) => p.best)
   return (
     <>
@@ -543,7 +543,7 @@ function BestThree({ photos }: { photos: (PhotoRow & { id: string })[] }): JSX.E
 }
 
 /** 크게 보기 · 넘겨 보기 · 둘의 별점·하트·한 줄 메모·댓글 */
-function Viewer({ ids, start, onClose, albumType }: { ids: string[]; start: string; onClose: () => void; albumType: AlbumType }): JSX.Element {
+export function Viewer({ ids, start, onClose, albumType }: { ids: string[]; start: string; onClose: () => void; albumType: AlbumType }): JSX.Element {
   const [i, setI] = useState(Math.max(0, ids.indexOf(start)))
   const pid = ids[i]
   const p = useRow<PhotoRow>('photos', pid)

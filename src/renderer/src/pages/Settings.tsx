@@ -12,6 +12,7 @@ import { Icon } from '@/common/icons'
 import { Seg, TextField, toast } from '@/common/ui'
 import { commas, josa, parseWon, stampKo } from '@/common/format'
 import { ago } from '@/app/App'
+import { PetSettings } from './PetSettings'
 
 export function Settings({ rest }: { rest: string[] }): JSX.Element {
   useEffect(() => {
@@ -22,6 +23,7 @@ export function Settings({ rest }: { rest: string[] }): JSX.Element {
       <Conflicts />
       <Wedding />
       <Pair />
+      <PetSettings />
       <ThisPc />
       <Backup />
       <About />

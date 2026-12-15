@@ -101,6 +101,15 @@ const P: Record<string, JSX.Element> = {
     </>
   ),
   dot: <circle cx="12" cy="12" r="4" />,
+  paw: (
+    <>
+      <ellipse cx="12" cy="16" rx="4.2" ry="3.4" />
+      <circle cx="6.5" cy="11" r="1.7" />
+      <circle cx="9.5" cy="7" r="1.7" />
+      <circle cx="14.5" cy="7" r="1.7" />
+      <circle cx="17.5" cy="11" r="1.7" />
+    </>
+  ),
   pin: <path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3zM12 13.5V20" />,
   reply: <path d="M10 8 5 12.5l5 4.5M5.5 12.5H14a5 5 0 0 1 5 5v1" />,
   copy: (

@@ -12,6 +12,7 @@ import { Icon } from '@/common/icons'
 import { Seg, TextField, toast } from '@/common/ui'
 import { man } from '@/common/format'
 import { go } from '@/app/router'
+import { catForItem } from './Pick'
 
 const NEXT: Record<Status, Status> = { todo: 'doing', doing: 'done', done: 'todo', skip: 'todo' }
 
@@ -194,7 +195,7 @@ function ItemPanel({ it, today }: { it: CheckItem; today: Ymd }): JSX.Element {
           <h4 className="ck-h">이 항목에 모인 것</h4>
           <div className="list">
             {albums.map((a) => (
-              <Rel key={a.id} icon="album" text={a.name ?? '앨범'} onClick={() => go('album/' + a.id)} />
+              <Rel key={a.id} icon="compare" text={a.name ?? '업체'} onClick={() => go('album/' + a.id)} />
             ))}
             {boards.map((a) => (
               <Rel key={a.id} icon="compare" text={a.name ?? '비교 보드'} onClick={() => go('compare/' + a.id)} />
@@ -212,14 +213,13 @@ function ItemPanel({ it, today }: { it: CheckItem; today: Ymd }): JSX.Element {
         </>
       )}
       <div className="row wrap" style={{ marginTop: 10, gap: 6 }}>
-        <button className="btn small" onClick={() => go(`album/new:${it.id}`)}>
-          <Icon name="album" size={14} /> 앨범 만들기
-        </button>
+        {catForItem(it.id) && (
+          <button className="btn small" onClick={() => go(`pick/${catForItem(it.id)}`)}>
+            <Icon name="compare" size={14} /> 후보 비교하기
+          </button>
+        )}
         <button className="btn small" onClick={() => go(`budget/new:${it.id}`)}>
           <Icon name="budget" size={14} /> 지출 적기
-        </button>
-        <button className="btn small" onClick={() => go(`links/new:${it.id}`)}>
-          <Icon name="link" size={14} /> 링크 저장
         </button>
       </div>
 

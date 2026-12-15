@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# 화면 캐릭터(2x2 자세)와 이모티콘 묶음(3x3) 만들기 · 한 장씩 차례로 (codex-image.sh 는 동시에 돌리면 안 됨)
+# 배경은 마젠타(#FF00FF) → scripts/art/slice.py 가 배경을 빼고 칸마다 잘라 앱에 넣는다
+cd "$(dirname "$0")/.." || exit 1
+gen() { bash scripts/codex-image.sh "$1" "$2" "$3"; }
+POSE="Character sprite sheet: a 2x2 grid with the SAME character drawn four times, one per equal cell, each full body and centered with empty margin: top-left standing front-facing idle; top-right walking to the right, left foot forward; bottom-left walking to the right, right foot forward; bottom-right waving one hand happily. Identical design, size and proportions in all four cells, feet on the same baseline in each cell. Cute chibi proportions (big head), thick dark brown outline, soft flat colors with gentle shading, warm and lovely. The entire background is one solid flat pure magenta color #FF00FF with no gradient, no floor, no shadow, no grid lines, no text, no letters."
+gen pet-bride 1024x1024 "$POSE The character: a cute white bunny bride with long ears, wearing a white wedding dress, a soft see-through veil and holding a tiny pink bouquet."
+gen pet-groom 1024x1024 "$POSE The character: a cute light-brown teddy bear groom wearing a black tuxedo with a dusty-rose bow tie and a small flower boutonniere."
+STK="Sticker sheet: a 3x3 grid of nine different stickers, one per equal cell, each centered with generous empty margin and a thick white die-cut outline around the character. The entire background is one solid flat pure magenta color #FF00FF, no grid lines, no text, no letters, no speech bubbles with words. Nine expressions in this order: 1 sending a big heart, 2 bowing to say thank you, 3 laughing hard with tears, 4 crying sadly, 5 angry and pouting, 6 thumbs up, 7 celebrating with confetti, 8 sleepy and yawning, 9 shocked and surprised."
+gen stk-animal 1024x1024 "$STK Characters: a cute white bunny bride with a veil and a cute light-brown teddy bear groom in a tuxedo (sometimes together, sometimes alone), chibi style, soft pastel colors, thick dark brown outline."
+gen stk-baby 1024x1024 "$STK Characters: an adorable chubby baby couple, a baby bride in a tiny white veil and a baby groom in a tiny tuxedo, round faces, rosy cheeks, soft watercolor-like pastel style."
+gen stk-smug 1024x1024 "$STK Characters: a deliberately crude, smug and cheeky doodle-style wedding couple drawn like a funny internet meme: wobbly hand-drawn black lines, simple flat colors, annoying smirk, half-closed eyes, exaggerated silly expressions that feel teasing and irritating in a funny way (Korean 'king-badneun' meme vibe), still friendly and not offensive."
+echo ALLDONE

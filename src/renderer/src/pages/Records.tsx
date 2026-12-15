@@ -214,6 +214,11 @@ function RecordView({ id }: { id: string }): JSX.Element {
           <Icon name="chevronLeft" size={15} /> 확정 기록
         </button>
         <span className="tag accent">{k.name}</span>
+        {typeof r.vendor === 'string' && db.row('albums', r.vendor) && (
+          <button className="linkbtn small" onClick={() => go('album/' + r.vendor)}>
+            후보 비교에서 보기
+          </button>
+        )}
         <div className="grow" />
         <button
           className="btn ghost small danger"

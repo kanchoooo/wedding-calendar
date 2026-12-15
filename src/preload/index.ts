@@ -66,6 +66,9 @@ const api: MainApi = {
   typing: call('chat:typing') as MainApi['typing'],
   onPartnerTyping: (cb) => on('chat:typing', cb),
   mediaSaveAs: call('media:saveAs') as MainApi['mediaSaveAs'],
+  petInteractive: (on) => ipcRenderer.send('pet:interactive', !!on),
+  petFocus: () => ipcRenderer.send('pet:focus'),
+  onPetBlur: (cb) => on('pet:blur', cb),
   uploadOpen: call('upload:open') as MainApi['uploadOpen'],
   uploadClose: call('upload:close') as MainApi['uploadClose'],
   onUploadStatus: (cb) => on('upload:status', cb)

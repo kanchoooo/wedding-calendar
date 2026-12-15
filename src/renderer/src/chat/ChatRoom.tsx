@@ -11,6 +11,7 @@ import { go } from '@/app/router'
 import type { CommentRow } from '@/common/Comments'
 import { useCheckItems } from '@/pages/Checklist'
 import { EMOJI_TABS, isBigEmoji, REACTIONS } from './emoji'
+import { STICKER_KO, STICKER_SETS, STICKERS, stickerUrl } from '@/common/art'
 
 /**
  * 대화방 (chat 모음 · 쌓기만) · 기획서 3-12 + 사용자 요청(2026-12-15): 채팅방처럼
@@ -21,7 +22,7 @@ import { EMOJI_TABS, isBigEmoji, REACTIONS } from './emoji'
 export interface Msg {
   text?: string
   by?: string
-  kind?: 'text' | 'photo' | 'item' | 'link'
+  kind?: 'text' | 'photo' | 'item' | 'link' | 'sticker'
   ref?: string | null
   refs?: string[]
   label?: string | null
@@ -284,6 +285,7 @@ export function ChatRoom({ compact = false }: { compact?: boolean }): JSX.Elemen
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         onSend={send}
+        onSticker={(ref) => void db.set('chat', newId(), { by: myDev, kind: 'sticker', ref, text: '', reply: replyTo?.id ?? null }).then(() => (setReplyTo(null), (atBottom.current = true)))}
         onPickPhotos={() => void pickPhotos()}
         onFiles={(f) => void addFiles(f)}
         onVote={() => setPanel('vote')}
@@ -392,6 +394,12 @@ function MsgBubble({ m, mine, msgs, p, q, onReply, onOpen }: { m: Msg & { id: st
             {i === 3 && refs.length > 4 && <span className="more">+{refs.length - 4}</span>}
           </button>
         ))}
+      </div>
+    )
+  } else if (m.kind === 'sticker' && stickerUrl(m.ref)) {
+    body = (
+      <div className="bub sticker">
+        <img src={stickerUrl(m.ref)!} alt="이모티콘" />
       </div>
     )
   } else if (m.kind === 'item' && m.ref) {
@@ -518,6 +526,7 @@ function Composer({
   replyTo,
   onCancelReply,
   onSend,
+  onSticker,
   onPickPhotos,
   onFiles,
   onVote,
@@ -528,6 +537,7 @@ function Composer({
   replyTo: (Msg & { id: string }) | null
   onCancelReply: () => void
   onSend: (t: string) => Promise<void>
+  onSticker: (ref: string) => void
   onPickPhotos: () => void
   onFiles: (f: File[]) => void
   onVote: () => void
@@ -537,7 +547,7 @@ function Composer({
   const local = useLocal()
   const [text, setText] = useState('')
   const [emoji, setEmoji] = useState(false)
-  const [tab, setTab] = useState(local.recentEmoji ? 'recent' : 'wedding')
+  const [tab, setTab] = useState('stk:animal')
   const ta = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (replyTo) ta.current?.focus()
@@ -585,20 +595,43 @@ function Composer({
       {emoji && (
         <div className="emoji-pop">
           <div className="emoji-tabs">
+            {STICKER_SETS.map((t) => (
+              <button key={t.key} className={`stk-tab${tab === 'stk:' + t.key ? ' on' : ''}`} onClick={() => setTab('stk:' + t.key)}>
+                <img src={STICKERS[t.key]?.[0]} alt="" />
+                {t.name}
+              </button>
+            ))}
             {tabs.map((t) => (
               <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
                 {t.name}
               </button>
             ))}
           </div>
-          <div className="emoji-grid">
-            {(tabs.find((t) => t.key === tab) ?? tabs[0]).list.map((e) => (
-              <button key={e} onClick={() => insert(e)}>
-                {e}
-              </button>
-            ))}
-          </div>
-          <span className="hint">이모티콘만 보내면 크게 보여요</span>
+          {tab.startsWith('stk:') ? (
+            <div className="sticker-grid">
+              {(STICKERS[tab.slice(4)] ?? []).map((url, i) => (
+                <button
+                  key={i}
+                  title={STICKER_KO[i]}
+                  onClick={() => {
+                    onSticker(`${tab.slice(4)}/${i}`)
+                    setEmoji(false)
+                  }}
+                >
+                  <img src={url} alt={STICKER_KO[i]} />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="emoji-grid">
+              {(tabs.find((t) => t.key === tab) ?? tabs[0]).list.map((e) => (
+                <button key={e} onClick={() => insert(e)}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
+          <span className="hint">{tab.startsWith('stk:') ? '누르면 바로 보내요' : '이모티콘만 보내면 크게 보여요'}</span>
         </div>
       )}
       <div className="comp-row">

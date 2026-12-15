@@ -157,8 +157,7 @@ const COL_NEWS: Partial<Record<Col, (n: number) => string>> = {
   events: (n) => `일정 ${n}개를 넣었어요`,
   checklist: (n) => `체크리스트 ${n}개를 고쳤어요`,
   guests: (n) => `하객 ${n}명을 적었어요`,
-  boards: () => '비교 보드를 고쳤어요',
-  albums: (n) => `앨범 ${n}개를 만들었어요`
+  albums: (n) => `업체 ${n}곳을 넣거나 고쳤어요`
 }
 
 /** 상대 소식: 상대 기기가 최근 7일 동안 만든·고친 것 */

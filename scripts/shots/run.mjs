@@ -42,7 +42,7 @@ const p = spawn(electron, ['out/main/index.js'], {
 })
 p.stdout.on('data', (b) => {
   const s = b.toString()
-  for (const line of s.split('\n')) if (/\[shot\]|error|Error|\[done\]/.test(line)) console.log(line)
+  for (const line of s.split('\n')) if (/\[shot\]|\[e2e\]|error|Error|\[done\]/.test(line)) console.log(line)
   if (s.includes('[done]')) setTimeout(() => p.kill(), 1200)
 })
 setTimeout(() => p.kill(), 120_000)

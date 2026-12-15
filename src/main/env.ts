@@ -14,6 +14,8 @@ import { join } from 'path'
  *  WC_QUIT_AFTER=ms      ms 뒤 종료
  *  WC_LOG=1              렌더러 콘솔을 터미널로
  *  WC_NO_SYNC=1          숨은 동기화 창을 띄우지 않음
+ *  WC_NO_PETS=1          화면 캐릭터를 띄우지 않음
+ *  WC_PET_SHOT=경로.png  WC_PET_SHOT_DELAY(ms, 쉼표로 여러 개) 뒤 캐릭터 창 찍기 (-0, -1 …)
  *  WC_NO_UPDATE=1        자동 업데이트 확인 안 함
  *  WC_PLAIN_SECRET=1     짝 비밀값을 키체인 대신 평문 파일로 (시험용)
  *  WC_FEED_DIR=경로      웨딩엑스포 데이터를 인터넷 대신 이 폴더에서 읽기

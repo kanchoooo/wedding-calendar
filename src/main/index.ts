@@ -17,6 +17,7 @@ import { Alerts } from './alerts'
 import { Uploads } from './uploads'
 import { linkPreview } from './linkpreview'
 import { MiniWindows } from './mini'
+import { Pets } from './pets'
 import { exportXlsx, importXlsx, type Sheet } from './xlsx'
 
 // ───────── 시험용 별도 프로필 ─────────
@@ -57,6 +58,7 @@ let pairing: Pairing
 let alerts: Alerts
 let uploads: Uploads
 let mini: MiniWindows
+let pets: Pets
 /** 화면 코드를 띄운 우리 창 (본 창·동기화 창 말고 작은 창들) */
 const ourWins = new Set<BrowserWindow>()
 let unread = 0
@@ -196,6 +198,17 @@ function trayMenu(): Menu {
     { label: '복사한 링크 저장', click: () => mini.showPanel(tray, 'add/link') },
     { label: '휴대폰 사진 받기', click: () => mini.showPanel(tray, 'add/phone') },
     { type: 'separator' },
+    {
+      label: '화면 캐릭터',
+      type: 'checkbox',
+      checked: store.local.petsOn,
+      click: (item) => {
+        const s = store.localSet({ petsOn: item.checked })
+        pets.set(s.petsOn && s.onboarded)
+        toAll('local:change', s)
+      }
+    },
+    { type: 'separator' },
     { label: '웨딩캘린더 열기', click: () => showMain() },
     { label: syncLine(), enabled: false },
     { label: '지금 맞추기', enabled: pairing.info().paired, click: () => syncWin?.webContents.send('sync:now') },
@@ -313,6 +326,10 @@ function registerIpc(): void {
   handle('local:set', (patch: Partial<LocalSettings>) => {
     const s = store.localSet(patch)
     if ('openAtLogin' in patch) applyLoginItem(s)
+    if ('petsOn' in patch || 'onboarded' in patch) {
+      pets.set(s.petsOn && s.onboarded)
+      buildTrayMenu()
+    }
     toAll('local:change', s)
     return s
   })
@@ -473,15 +490,18 @@ function registerIpc(): void {
 function chatAlert(ops: Op[]): void {
   if (!store.local.chatAlerts) return
   if (mini.chatFocused()) return
+  // 화면 캐릭터가 떠 있으면 말풍선으로 보이므로 알림은 생략
+  if (pets.visible()) return
   if (mainWin && mainWin.isVisible() && mainWin.isFocused()) return
   const msgs = ops.filter((o) => o.col === 'chat' && o.k === 'text' && typeof o.v === 'string')
   const photos = ops.filter((o) => o.col === 'chat' && o.k === 'kind' && o.v === 'photo').length
+  const stickers = ops.filter((o) => o.col === 'chat' && o.k === 'kind' && o.v === 'sticker').length
   const votes = ops.filter((o) => o.col === 'votes' && o.k === 'q').length
-  if (!msgs.length && !photos && !votes) return
+  if (!msgs.length && !photos && !votes && !stickers) return
   const who = Object.entries(store.st.cols.profile.main?.f ?? {}).find(([k]) => k.startsWith('who.') && k !== `who.${store.st.dev}`)?.[1] as { name?: string } | undefined
   const name = who?.name || '상대'
   const last = msgs.filter((o) => (o.v as string).trim()).pop()
-  notify(name, last ? String(last.v).slice(0, 80) : photos ? `사진 ${photos}장을 보냈어요` : '투표를 시작했어요', 'chat')
+  notify(name, last ? String(last.v).slice(0, 80) : photos ? `사진 ${photos}장을 보냈어요` : stickers ? '이모티콘을 보냈어요' : '투표를 시작했어요', 'chat')
 }
 
 function relaunch(): void {
@@ -565,10 +585,12 @@ app.whenReady().then(() => {
   alerts = new Alerts(store, notify)
   uploads = new Uploads(store, (ch, ...a) => toAll(ch, ...a))
   serveMedia(media)
-  mini = new MiniWindows(guardNavigation, (w) => {
+  const track = (w: BrowserWindow): void => {
     ourWins.add(w)
     w.on('closed', () => ourWins.delete(w))
-  })
+  }
+  mini = new MiniWindows(guardNavigation, track)
+  pets = new Pets(track)
   media.ready((ids) => toAll('media:ready', ids))
   store.onChange((ops: Op[], conflicts) => {
     toAll('db:change', { ops, conflicts })
@@ -585,6 +607,7 @@ app.whenReady().then(() => {
   createSyncWindow()
   createTray()
   updateUnread()
+  if (store.local.petsOn && store.local.onboarded && env.WC_NO_PETS !== '1') pets.show()
   applyLoginItem(store.local)
   runAutomation()
   setupUpdater()

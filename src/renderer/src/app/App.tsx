@@ -8,6 +8,7 @@ import { MENU_BOTTOM, MENU_TOP, PAGE_TITLE } from './menu'
 import { Pages } from './Pages'
 import { ToastHost } from '@/common/ui'
 import { Mini } from '@/mini/Mini'
+import { PetOverlay } from '@/pet/PetOverlay'
 
 export function App(): JSX.Element {
   const [page, rest] = useRoute()
@@ -33,11 +34,15 @@ export function App(): JSX.Element {
     }
   }, [])
   useEffect(() => {
-    if (page && page !== getLocal().lastRoute && page !== 'onboarding' && page !== 'mini') void setLocal({ lastRoute: page })
+    if (page && page !== getLocal().lastRoute && page !== 'onboarding' && page !== 'mini' && page !== 'pet') void setLocal({ lastRoute: page })
   }, [page])
 
   const local = useLocal()
   if (page === 'mini') return <Mini rest={rest} />
+  if (page === 'pet') {
+    document.body.classList.add('pet-body')
+    return <PetOverlay />
+  }
   const onboarding = !local.onboarded
   if (onboarding || page === 'onboarding')
     return (
