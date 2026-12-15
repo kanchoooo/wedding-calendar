@@ -1,0 +1,465 @@
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, shell, Tray } from 'electron'
+import { readFileSync, writeFileSync } from 'fs'
+import { join } from 'path'
+import type { Col, Json, Op } from '@shared/db'
+import { isCol } from '@shared/db'
+import type { LocalSettings } from '@shared/api'
+import { INSTAGRAM_URL, MORE_APPS_URL, siteUrl } from '@shared/links'
+import { env, isHeadless, loadRenderer, preloadPath } from './env'
+import { trayIcon } from './icons'
+import { DbStore } from './store'
+import { Backups } from './backup'
+import { setupUpdater } from './updater'
+import { Feeds } from './feeds'
+import { Media, registerMediaScheme, serveMedia } from './media'
+import { Pairing } from './pairing'
+import { Alerts } from './alerts'
+
+// ───────── 시험용 별도 프로필 ─────────
+const profile = env.WC_PROFILE ?? null
+if (env.WC_USERDATA) app.setPath('userData', env.WC_USERDATA)
+else if (profile) app.setPath('userData', join(app.getPath('appData'), `wedding-calendar-dev-${profile}`))
+if (process.platform === 'win32') app.setAppUserModelId('com.weddingcalendar.app')
+const headless = isHeadless()
+if (!profile && !headless && !env.WC_USERDATA && !app.requestSingleInstanceLock()) app.quit()
+registerMediaScheme()
+
+// ───────── 짝 링크 (weddingcalendar://pair#코드) ─────────
+const PROTOCOL = 'weddingcalendar'
+let pendingLink: string | null = null
+const findLink = (argv: string[]): string | null => argv.find((a) => a.startsWith(PROTOCOL + '://')) ?? null
+pendingLink = findLink(process.argv)
+app.on('open-url', (e, url) => {
+  e.preventDefault()
+  handleLink(url)
+})
+function handleLink(url: string): void {
+  pendingLink = String(url).slice(0, 400)
+  if (mainWin && !mainWin.isDestroyed() && !mainWin.webContents.isLoading()) {
+    showMain()
+    mainWin.webContents.send('app:navigate', 'settings/pair')
+  }
+}
+
+let mainWin: BrowserWindow | null = null
+let syncWin: BrowserWindow | null = null
+let tray: Tray | null = null
+let quitting = false
+let store: DbStore
+let backups: Backups
+let feeds: Feeds
+let media: Media
+let pairing: Pairing
+let alerts: Alerts
+let syncStatus: import('@shared/api').SyncStatus = { state: 'off', lastSync: null, pendingFiles: 0 }
+const startHidden = process.argv.includes('--hidden') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin)
+const live = new Set<Notification>()
+
+function showMain(route?: string): void {
+  if (!mainWin || mainWin.isDestroyed()) createMainWindow()
+  if (!mainWin) return
+  if (mainWin.isMinimized()) mainWin.restore()
+  mainWin.show()
+  mainWin.focus()
+  if (route) mainWin.webContents.send('app:navigate', route)
+}
+
+function createMainWindow(): void {
+  const isMac = process.platform === 'darwin'
+  const [w, h] = (env.WC_SIZE ?? '1280x820').split('x').map(Number)
+  const pos = env.WC_WINPOS?.split(',').map(Number)
+  const win = new BrowserWindow({
+    width: w,
+    height: h,
+    ...(pos && pos.length === 2 ? { x: pos[0], y: pos[1] } : {}),
+    minWidth: 1040,
+    minHeight: 680,
+    show: false,
+    title: '웨딩캘린더',
+    backgroundColor: '#FBF8F4',
+    autoHideMenuBar: true,
+    ...(isMac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 18 } } : {}),
+    webPreferences: {
+      preload: preloadPath(),
+      sandbox: true,
+      contextIsolation: true,
+      spellcheck: false,
+      offscreen: headless
+    }
+  })
+  win.once('ready-to-show', () => {
+    if (!headless && !(startHidden && !mainWin)) win.show()
+  })
+  win.on('close', (e) => {
+    if (quitting || !store.local.closeToTray) return
+    // 닫아도 트레이에 남아 있어야 상대와 맞출 수 있다
+    e.preventDefault()
+    win.hide()
+    if (process.platform === 'darwin') app.dock?.hide()
+  })
+  win.on('show', () => {
+    if (process.platform === 'darwin') void app.dock?.show()
+  })
+  guardNavigation(win)
+  win.webContents.on('console-message', (e) => {
+    if (env.WC_LOG === '1') console.log(`[renderer:${e.level}] ${e.message}`)
+  })
+  const hash = env.WC_ROUTE ?? undefined
+  loadRenderer(win, 'index', hash)
+  mainWin = win
+}
+
+/** 렌더러가 다른 주소로 바뀌거나 새 창을 열지 못하게 (링크는 기본 브라우저로) */
+function guardNavigation(win: BrowserWindow): void {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (e, url) => {
+    const dev = env.ELECTRON_RENDERER_URL
+    if (dev && url.startsWith(dev)) return
+    if (url.startsWith('file:')) return
+    e.preventDefault()
+    if (/^https?:/.test(url)) void shell.openExternal(url)
+  })
+}
+
+/** 숨은 동기화 창: 본 창을 닫아도 P2P 를 유지한다 */
+function createSyncWindow(): void {
+  if (env.WC_NO_SYNC === '1') return
+  const win = new BrowserWindow({
+    show: false,
+    width: 400,
+    height: 300,
+    webPreferences: { preload: preloadPath(), sandbox: true, contextIsolation: true, backgroundThrottling: false, offscreen: true }
+  })
+  guardNavigation(win)
+  win.webContents.on('console-message', (e) => {
+    if (env.WC_LOG === '1' || e.level === 'error') console.log(`[sync:${e.level}] ${e.message}`)
+  })
+  win.webContents.on('render-process-gone', () => {
+    // 죽으면 잠시 뒤 다시
+    syncWin = null
+    if (!quitting) setTimeout(createSyncWindow, 3000)
+  })
+  loadRenderer(win, 'sync')
+  syncWin = win
+}
+
+function notify(title: string, body: string, route?: string): void {
+  if (!Notification.isSupported() || headless) return
+  const n = new Notification({ title, body, silent: false })
+  live.add(n)
+  n.on('click', () => {
+    showMain(route)
+    live.delete(n)
+  })
+  n.on('close', () => live.delete(n))
+  n.show()
+  setTimeout(() => live.delete(n), 120_000)
+}
+
+function syncLine(): string {
+  if (!pairing.info().paired) return '상대와 아직 연결하지 않았어요'
+  if (syncStatus.state === 'connected') return '상대와 연결됨'
+  if (syncStatus.lastSync) return `마지막으로 맞춤: ${ago(syncStatus.lastSync)}`
+  return '상대를 기다리는 중'
+}
+
+function ago(t: number): string {
+  const m = Math.round((Date.now() - t) / 60000)
+  if (m < 1) return '방금'
+  if (m < 60) return `${m}분 전`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h}시간 전`
+  return `${Math.round(h / 24)}일 전`
+}
+
+function buildTrayMenu(): void {
+  if (!tray) return
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: '웨딩캘린더 열기', click: () => showMain() },
+      { label: syncLine(), enabled: false },
+      { type: 'separator' },
+      { label: '박람회 일정', click: () => showMain('fairs') },
+      { label: '대화', click: () => showMain('chat') },
+      { type: 'separator' },
+      { label: '웨딩엑스포', click: () => void shell.openExternal(siteUrl('/', 'menu')) },
+      { label: '개발자의 다른 앱', click: () => void shell.openExternal(MORE_APPS_URL) },
+      { label: '인스타그램', click: () => void shell.openExternal(INSTAGRAM_URL) },
+      { type: 'separator' },
+      {
+        label: '종료',
+        click: () => {
+          quitting = true
+          app.quit()
+        }
+      }
+    ])
+  )
+  tray.setToolTip(`웨딩캘린더 · ${syncLine()}`)
+}
+
+function createTray(): void {
+  if (headless) return
+  tray = new Tray(trayIcon())
+  tray.on('click', () => {
+    if (process.platform !== 'darwin') showMain()
+  })
+  tray.on('double-click', () => showMain())
+  buildTrayMenu()
+}
+
+function buildAppMenu(): void {
+  const isMac = process.platform === 'darwin'
+  const help: Electron.MenuItemConstructorOptions = {
+    label: '도움',
+    submenu: [
+      { label: '웨딩캘린더 PC 안내', click: () => void shell.openExternal(siteUrl('/app', 'menu')) },
+      { label: '결혼 준비 Q&A (웨딩엑스포)', click: () => void shell.openExternal(siteUrl('/faq', 'menu')) },
+      { label: '웨딩박람회 지도', click: () => void shell.openExternal(siteUrl('/map', 'menu')) },
+      { type: 'separator' },
+      { label: '개발자의 다른 앱', click: () => void shell.openExternal(MORE_APPS_URL) },
+      { label: '인스타그램 @easyticket.co.kr', click: () => void shell.openExternal(INSTAGRAM_URL) }
+    ]
+  }
+  const template: Electron.MenuItemConstructorOptions[] = [
+    ...(isMac ? [{ label: '웨딩캘린더', submenu: [{ role: 'about' as const, label: '웨딩캘린더 정보' }, { type: 'separator' as const }, { role: 'hide' as const, label: '가리기' }, { role: 'hideOthers' as const, label: '기타 가리기' }, { type: 'separator' as const }, { label: '종료', accelerator: 'Cmd+Q', click: () => { quitting = true; app.quit() } }] }] : []),
+    { label: '편집', submenu: [{ role: 'undo', label: '실행 취소' }, { role: 'redo', label: '다시 실행' }, { type: 'separator' }, { role: 'cut', label: '오려두기' }, { role: 'copy', label: '복사' }, { role: 'paste', label: '붙여넣기' }, { role: 'selectAll', label: '모두 선택' }] },
+    { label: '보기', submenu: [{ role: 'reload', label: '새로 고침' }, { role: 'toggleDevTools', label: '개발자 도구' }, { type: 'separator' }, { role: 'resetZoom', label: '실제 크기' }, { role: 'zoomIn', label: '확대' }, { role: 'zoomOut', label: '축소' }] },
+    { label: '창', submenu: [{ role: 'minimize', label: '최소화' }, { role: 'close', label: '닫기' }] },
+    help
+  ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+function applyLoginItem(s: LocalSettings): void {
+  if (!app.isPackaged || profile) return
+  app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] })
+}
+
+const toAll = (channel: string, ...args: unknown[]): void => {
+  for (const w of [mainWin, syncWin]) if (w && !w.isDestroyed()) w.webContents.send(channel, ...args)
+}
+
+function registerIpc(): void {
+  const handle = (ch: string, fn: (...a: any[]) => unknown): void => {
+    ipcMain.handle(ch, (_e, ...args) => fn(...args))
+  }
+  handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dev: store.st.dev, userData: app.getPath('userData'), profile, today: env.WC_TODAY ?? null }))
+  // 기록
+  handle('db:snapshot', () => store.st)
+  handle('db:set', (col: Col, id: string, patch: Record<string, Json>) => {
+    if (!isCol(col) || typeof id !== 'string' || !patch || typeof patch !== 'object') return
+    store.set(col, id, patch)
+  })
+  handle('db:setMany', (changes: { col: Col; id: string; patch: Record<string, Json> }[]) => {
+    if (!Array.isArray(changes)) return
+    store.setMany(changes.filter((c) => isCol(c?.col) && typeof c.id === 'string' && c.patch && typeof c.patch === 'object'))
+  })
+  handle('private:get', () => store.privateAll())
+  handle('private:set', (k: string, v: string) => store.privateSet(k, v))
+  handle('local:get', () => store.local)
+  handle('local:set', (patch: Partial<LocalSettings>) => {
+    const s = store.localSet(patch)
+    if ('openAtLogin' in patch) applyLoginItem(s)
+    return s
+  })
+  // 백업
+  handle('backup:list', () => backups.list())
+  handle('backup:now', () => backups.now())
+  handle('backup:restore', (name: string) => {
+    backups.restoreFiles(name)
+    relaunch()
+  })
+  handle('backup:openFolder', () => shell.openPath(backups.dir))
+  handle('backup:export', async () => {
+    const r = await dialog.showOpenDialog(mainWin!, { title: '백업을 넣을 폴더 고르기', properties: ['openDirectory', 'createDirectory'] })
+    if (r.canceled || !r.filePaths[0]) return null
+    return backups.exportTo(r.filePaths[0])
+  })
+  handle('backup:import', async () => {
+    const r = await dialog.showOpenDialog(mainWin!, { title: '웨딩캘린더 백업 폴더 고르기', properties: ['openDirectory'] })
+    if (r.canceled || !r.filePaths[0]) return false
+    backups.importFrom(r.filePaths[0])
+    relaunch()
+    return true
+  })
+  // 웨딩엑스포 데이터
+  handle('feed:get', (name: string) => feeds.get(name))
+  // 밖으로
+  handle('app:openExternal', (url: string) => {
+    if (typeof url === 'string' && /^https?:\/\//.test(url)) return shell.openExternal(url)
+  })
+  handle('app:openInApp', (url: string, title: string) => openInApp(url, title))
+  handle('app:saveFile', async (name: string, data: string | Uint8Array, filters?: { name: string; extensions: string[] }[]) => {
+    const r = await dialog.showSaveDialog(mainWin!, { defaultPath: join(app.getPath('downloads'), name), filters })
+    if (r.canceled || !r.filePath) return null
+    writeFileSync(r.filePath, typeof data === 'string' ? data : Buffer.from(data))
+    return r.filePath
+  })
+  handle('app:printToPdf', async (name: string) => {
+    if (!mainWin) return null
+    const r = await dialog.showSaveDialog(mainWin, { defaultPath: join(app.getPath('downloads'), name), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    if (r.canceled || !r.filePath) return null
+    const pdf = await mainWin.webContents.printToPDF({ printBackground: true, pageSize: 'A4' })
+    writeFileSync(r.filePath, pdf)
+    return r.filePath
+  })
+  handle('app:copy', (text: string) => clipboard.writeText(String(text)))
+  handle('app:notify', (title: string, body: string, route?: string) => notify(String(title), String(body), route))
+  // 사진
+  handle('media:pick', async () => {
+    const r = await dialog.showOpenDialog(mainWin!, { title: '사진 고르기', properties: ['openFile', 'multiSelections'], filters: [{ name: '사진·PDF', extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'gif', 'pdf'] }] })
+    return r.canceled ? [] : r.filePaths
+  })
+  handle('media:add', (albumId: string, paths: string[], slot?: string) => media.addFiles(albumId, paths, slot))
+  handle('media:addData', (albumId: string, name: string, data: Uint8Array, slot?: string) => media.addData(albumId, name, data, slot))
+  // 짝·동기화
+  handle('pair:info', () => pairing.info())
+  handle('pair:create', () => pairing.create())
+  handle('pair:code', () => pairing.code())
+  handle('pair:join', (code: string) => pairing.join(code))
+  handle('pair:unlink', () => pairing.unlink())
+  handle('pair:takeLink', () => {
+    const l = pendingLink
+    pendingLink = null
+    return l
+  })
+  handle('sync:status', () => syncStatus)
+  handle('sync:now', () => syncWin?.webContents.send('sync:now'))
+  // 동기화 창 전용
+  handle('sync:secret', () => pairing.secretHex())
+  handle('sync:vec', () => store.st.vec)
+  handle('sync:opsSince', (vec: Record<string, number>, limit: number) => store.opsSince(vec ?? {}, Math.min(2000, Math.max(1, Number(limit) || 500))))
+  handle('sync:ingest', (ops: unknown[]) => {
+    if (!Array.isArray(ops)) return { applied: 0, gap: false }
+    const r = store.ingest(ops.slice(0, 5000))
+    if (r.applied.length) media.onRemoteOps(r.applied)
+    return { applied: r.applied.length, gap: r.gap }
+  })
+  handle('sync:setStatus', (s: import('@shared/api').SyncStatus) => {
+    syncStatus = { state: s.state, lastSync: s.lastSync ?? null, pendingFiles: Number(s.pendingFiles) || 0, message: s.message }
+    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('sync:status', syncStatus)
+    buildTrayMenu()
+  })
+  handle('sync:partnerSeen', (dev: string) => pairing.partnerSeen(dev))
+  handle('sync:fileList', () => media.fileList())
+  handle('sync:fileHas', (sha: string) => media.has(sha))
+  handle('sync:fileRead', (sha: string, off: number, len: number) => media.readChunk(sha, off, len))
+  handle('sync:fileWrite', (sha: string, off: number, data: Uint8Array, total: number) => media.writeChunk(sha, off, data, total))
+  handle('sync:log', (...a: unknown[]) => console.log('[sync]', ...a))
+}
+
+function relaunch(): void {
+  quitting = true
+  store.saveNow()
+  app.relaunch()
+  app.exit(0)
+}
+
+/** 웨딩엑스포 박람회 지도 같은 쪽을 앱 안 창으로 (그 안의 다른 링크는 기본 브라우저로) */
+function openInApp(url: string, title: string): void {
+  if (typeof url !== 'string' || !/^https:\/\/([a-z0-9-]+\.)*wedding-expo\.kr\//.test(url)) return
+  const win = new BrowserWindow({ width: 1180, height: 820, title: String(title || '웨딩엑스포'), autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true } })
+  win.webContents.setWindowOpenHandler(({ url: u }) => {
+    if (/^https?:/.test(u)) void shell.openExternal(u)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (e, u) => {
+    if (new URL(u).pathname === new URL(url).pathname) return
+    e.preventDefault()
+    void shell.openExternal(u)
+  })
+  void win.loadURL(url)
+}
+
+// ───────── 시험 자동화 (환경 변수로만) ─────────
+function runAutomation(): void {
+  const win = mainWin
+  if (!win) return
+  win.webContents.once('did-finish-load', () => {
+    if (env.WC_EVAL) {
+      const code = readFileSync(env.WC_EVAL, 'utf8')
+      setTimeout(() => win.webContents.executeJavaScript(code).catch((err) => console.error('[eval]', err)), Number(env.WC_EVAL_DELAY ?? 800))
+    }
+    if (env.WC_SHOT) {
+      const delays = (env.WC_SHOT_DELAY ?? '2500').split(',').map(Number)
+      delays.forEach((ms, i) => {
+        setTimeout(async () => {
+          const file = delays.length > 1 ? env.WC_SHOT!.replace(/\.png$/, `-${i}.png`) : env.WC_SHOT!
+          const img = await win.webContents.capturePage()
+          writeFileSync(file, img.toPNG())
+          console.log('[shot] saved', file)
+        }, ms)
+      })
+    }
+  })
+  // 화면 스크립트가 요청하면 그때그때 찍기: window.api 가 아니라 콘솔 표식으로 (시험 전용)
+  win.webContents.on('console-message', (e) => {
+    const m = /^\[shot:(.+\.png)\]$/.exec(e.message)
+    if (!m || !env.WC_SHOT_DIR) return
+    void win.webContents.capturePage().then((img) => {
+      writeFileSync(join(env.WC_SHOT_DIR!, m[1].replace(/[^\w.-]/g, '_')), img.toPNG())
+      console.log('[shot] saved', m[1])
+    })
+  })
+  if (env.WC_QUIT_AFTER) {
+    setTimeout(() => {
+      quitting = true
+      app.quit()
+    }, Number(env.WC_QUIT_AFTER))
+  }
+}
+
+app.on('second-instance', (_e, argv) => {
+  showMain()
+  const link = findLink(argv)
+  if (link) handleLink(link)
+})
+
+app.whenReady().then(() => {
+  if (!profile && !env.WC_USERDATA) {
+    if (process.defaultApp) app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [join(process.argv[1] ?? '.')])
+    else app.setAsDefaultProtocolClient(PROTOCOL)
+  }
+  const userData = app.getPath('userData')
+  store = new DbStore(userData)
+  backups = new Backups(store, userData)
+  feeds = new Feeds(userData)
+  media = new Media(store, userData)
+  pairing = new Pairing(store)
+  alerts = new Alerts(store, notify)
+  serveMedia(media)
+  media.ready((ids) => toAll('media:ready', ids))
+  store.onChange((ops: Op[], conflicts) => {
+    toAll('db:change', { ops, conflicts })
+    media.onOps(ops)
+  })
+  pairing.onChange((p) => {
+    toAll('pair:change', p)
+    buildTrayMenu()
+  })
+  registerIpc()
+  buildAppMenu()
+  createMainWindow()
+  createSyncWindow()
+  createTray()
+  applyLoginItem(store.local)
+  runAutomation()
+  setupUpdater()
+  backups.daily()
+  setInterval(() => backups.daily(), 3 * 60 * 60 * 1000)
+  alerts.start()
+  feeds.refreshAll()
+})
+
+app.on('activate', () => showMain())
+app.on('before-quit', () => {
+  quitting = true
+  store?.saveNow()
+})
+app.on('window-all-closed', () => {
+  if (headless || profile || !store?.local.closeToTray) app.quit()
+})

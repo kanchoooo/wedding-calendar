@@ -1,0 +1,52 @@
+{
+  "name": "wedding-calendar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "웨딩캘린더 PC: 둘이 함께 쓰는 결혼 준비 프로그램(체크리스트·달력·가계부·홀투어 앨범·커플 연결)",
+  "main": "./out/main/index.js",
+  "author": "kanchoooo",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "dev:two": "node scripts/dev-two.mjs",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "test": "node test/run.mjs",
+    "e2e": "node scripts/e2e/run.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "dist:mac": "node scripts/build-mac.mjs",
+    "dist:mac:local": "electron-vite build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --dir --publish never",
+    "dist:win": "electron-vite build && electron-builder --win --x64 --publish never",
+    "verify:mac": "node scripts/verify-mac.mjs",
+    "release": "node scripts/release.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kanchoooo/wedding-calendar.git"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "^44.7.0",
+    "electron-builder": "^26.15.3",
+    "electron-vite": "^5.0.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "trystero": "^0.26.0",
+    "typescript": "5.9",
+    "vite": "^7.3.7"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "qrcode": "^1.5.4"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true,
+    "electron-winstaller@5.4.0": true
+  }
+}

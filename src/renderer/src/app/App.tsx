@@ -1,0 +1,116 @@
+import { useEffect, useState, type JSX } from 'react'
+import type { PairInfo, SyncStatus } from '@shared/api'
+import { Icon } from '@/common/icons'
+import { getLocal, setLocal } from '@/store/db'
+import { go, useRoute } from './router'
+import { MENU_BOTTOM, MENU_TOP, PAGE_TITLE } from './menu'
+import { Pages } from './Pages'
+
+export function App(): JSX.Element {
+  const [page, rest] = useRoute()
+  const [pair, setPair] = useState<PairInfo | null>(null)
+  const [sync, setSync] = useState<SyncStatus | null>(null)
+  const [q, setQ] = useState('')
+
+  useEffect(() => {
+    void window.api.pairInfo().then(setPair)
+    void window.api.syncStatus().then(setSync)
+    const a = window.api.onPairChange(setPair)
+    const b = window.api.onSyncStatus(setSync)
+    const c = window.api.onNavigate((r) => go(r))
+    if (!location.hash && getLocal().lastRoute) go(getLocal().lastRoute)
+    return () => {
+      a()
+      b()
+      c()
+    }
+  }, [])
+  useEffect(() => {
+    if (page && page !== getLocal().lastRoute && page !== 'onboarding') void setLocal({ lastRoute: page })
+  }, [page])
+
+  const onboarding = !getLocal().onboarded
+  if (onboarding || page === 'onboarding') return <Pages page="onboarding" rest={[]} />
+
+  return (
+    <div className="shell">
+      <aside className="side">
+        <div className="side-top" />
+        <div className="brand">
+          <div className="brand-mark">
+            <Icon name="calendar" size={17} />
+          </div>
+          <div>
+            <b>웨딩캘린더</b>
+            <small>둘이 함께 쓰는 결혼 준비</small>
+          </div>
+        </div>
+        <nav className="nav">
+          {MENU_TOP.map((m) => (
+            <button key={m.key} className={page === m.key ? 'on' : ''} onClick={() => go(m.key)}>
+              <Icon name={m.icon} />
+              {m.name}
+            </button>
+          ))}
+          <div className="nav-sep" />
+          {MENU_BOTTOM.map((m) => (
+            <button key={m.key} className={page === m.key || (m.key === 'tools' && page === 'wedding-date') ? 'on' : ''} onClick={() => go(m.key)}>
+              <Icon name={m.icon} />
+              {m.name}
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <main className="main">
+        <header className="topbar">
+          <h1>{PAGE_TITLE[page] ?? ''}</h1>
+          <div className="spacer" />
+          <SyncPill pair={pair} sync={sync} />
+          <div className="search-box">
+            <Icon name="search" size={15} />
+            <input
+              placeholder="항목·FAQ·링크·메모 검색"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && q.trim()) go('search/' + encodeURIComponent(q.trim()))
+              }}
+            />
+          </div>
+        </header>
+        <div className="main-scroll">
+          <Pages page={page} rest={rest} />
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function SyncPill({ pair, sync }: { pair: PairInfo | null; sync: SyncStatus | null }): JSX.Element {
+  let dot = ''
+  let text = '상대와 연결하기'
+  if (pair?.paired) {
+    if (sync?.state === 'connected') {
+      dot = 'on'
+      text = '상대와 연결됨'
+    } else {
+      dot = 'wait'
+      text = sync?.lastSync ? `${ago(sync.lastSync)} 맞춤` : '상대를 기다리는 중'
+    }
+  }
+  return (
+    <button className="sync-pill" onClick={() => go('settings/pair')} title="커플 연결">
+      <span className={`sync-dot ${dot}`} />
+      {text}
+    </button>
+  )
+}
+
+export function ago(t: number): string {
+  const m = Math.round((Date.now() - t) / 60000)
+  if (m < 1) return '방금'
+  if (m < 60) return `${m}분 전`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h}시간 전`
+  return `${Math.round(h / 24)}일 전`
+}
