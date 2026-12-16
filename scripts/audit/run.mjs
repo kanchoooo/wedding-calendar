@@ -26,7 +26,7 @@ window.__seedLong = async () => {
   const api = window.api
   const me = (await api.info()).dev
   await api.dbSetMany([
-    { col: 'albums', id: 'LONGVENDOR', patch: { name: '더그랜드아펠가모웨딩컨벤션센터광화문본점라벤더홀', type: 'hall', status: 'contact', meal: 129000, minGuests: 450, rental: 12500000, mood: '아주긴분위기설명이띄어쓰기없이계속이어지는경우를시험합니다아주긴분위기설명', parking: '광화문역 2번 출구에서 도보 3분, 주차 500대 무료 2시간', pros: '좋은 점이 아주 많아요. '.repeat(8), contact: '010-1234-5678 김지현 실장님 (평일 10시~19시)' } },
+    { col: 'albums', id: 'LONGVENDOR', patch: { name: '더그랜드라온채웨딩컨벤션센터시내본점라벤더홀', type: 'hall', status: 'contact', meal: 129000, minGuests: 450, rental: 12500000, mood: '아주긴분위기설명이띄어쓰기없이계속이어지는경우를시험합니다아주긴분위기설명', parking: '광화문역 2번 출구에서 도보 3분, 주차 500대 무료 2시간', pros: '좋은 점이 아주 많아요. '.repeat(8), contact: '010-1234-5678 김지현 실장님 (평일 10시~19시)' } },
     { col: 'checklist', id: 'c.LONGITEM', patch: { custom: true, stage: 'venue', title: '아주아주긴체크리스트항목이름이띄어쓰기없이들어간경우를시험합니다', from: 60, to: 30, order: 905, memo: 'https://example.com/'.padEnd(140, 'x') } },
     { col: 'expenses', id: 'LONGEXP', patch: { title: '웨딩홀 잔금 (식대 450명 + 대관료 + 꽃장식 업그레이드 + 폐백실)', amount: 1234567890, cat: 'cat.venue', kind: 'balance', due: '2027-10-09', paid: false, payer: 'groomFamily', discount: 12345678, service: '원판 무료' } },
     { col: 'guests', id: 'LONGGUEST', patch: { name: '남궁민수정아름다운', side: 'bride', relation: '대학교 동아리 선배님의 친구', group: '서울대학교 웨딩플래닝 동아리 12기', count: 3, gift: 1000000 } },

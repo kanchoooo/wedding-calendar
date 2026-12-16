@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 
 const require = createRequire(import.meta.url)
 const electron = require('electron')
-const BASE = process.argv[2] ?? 'https://macmini.tail26a4eb.ts.net:8447/app/upload'
+const BASE = process.argv[2] ?? 'https://wedding-expo.kr/app/upload'
 const root = resolve('test-output/site-upload')
 rmSync(root, { recursive: true, force: true })
 mkdirSync(join(root, 'shots'), { recursive: true })
@@ -35,7 +35,7 @@ try {
 ;(async () => {
   const { api, log, sleep, waitFor, rows } = window.__e2e
   await api.localSet({ onboarded: true })
-  await api.dbSet('albums', 'albSite', { name: '아펠가모 광화문', type: 'hall' })
+  await api.dbSet('albums', 'albSite', { name: '라온채 웨딩홀', type: 'hall' })
   await sleep(500)
   log('upload ' + (await api.uploadOpen()))
   if (!(await waitFor(() => rows('photos').length >= 2, 240000))) return log('FAIL photos ' + rows('photos').length)
@@ -52,11 +52,11 @@ try {
   log('title ' + document.title + ' · hash left=' + JSON.stringify(location.hash))
   // 앨범 목록이 올 때까지
   let sel = null
-  for (let i = 0; i < 240 && !sel; i++) { const s = [...document.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.textContent.includes('아펠가모'))); if (s) sel = s; else await sleep(500) }
+  for (let i = 0; i < 240 && !sel; i++) { const s = [...document.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.textContent.includes('라온채'))); if (s) sel = s; else await sleep(500) }
   if (!sel) { log('FAIL no album list · body=' + document.body.innerText.slice(0, 300)); return }
   log('albums ' + [...sel.options].map((o) => o.textContent).join(' | '))
   console.log('[shot:phone-ready.png]'); await sleep(600)
-  sel.value = [...sel.options].find((o) => o.textContent.includes('아펠가모')).value
+  sel.value = [...sel.options].find((o) => o.textContent.includes('라온채')).value
   sel.dispatchEvent(new Event('change', { bubbles: true }))
   const mk = async (w, h, c) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { x.fillStyle = 'hsl(' + (i % 360) + ',50%,60%)'; x.fillRect(Math.random() * w, Math.random() * h, 6, 6) } return new Promise((r) => cv.toBlob((b) => r(new File([b], 'IMG_' + c.slice(1) + '.jpg', { type: 'image/jpeg' })), 'image/jpeg', 0.9)) }
   const files = [await mk(2000, 1500, '#c9a68f'), await mk(1600, 1200, '#8ea596')]
