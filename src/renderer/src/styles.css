@@ -3837,3 +3837,52 @@ body.widget-body #root {
   border-radius: 12px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
 }
+
+/* 이모티콘 묶음 고르기: 그림만 한 줄 (6묶음) */
+.stk-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.stk-tabs .stk-tab {
+  justify-content: center;
+  border: 0;
+  background: none;
+  padding: 3px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.stk-tabs .stk-tab img {
+  width: 40px;
+  height: 40px;
+}
+.stk-tabs .stk-tab.on {
+  background: var(--accent-soft);
+}
+.stk-tabs .stk-tab:hover:not(.on) {
+  background: var(--sunk);
+}
+.stk-name {
+  flex: none;
+  align-self: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+  padding: 0 8px 0 4px;
+  margin-right: 4px;
+  border-right: 1px solid var(--line);
+}
+.sticker-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow-x: hidden;
+}
+.sticker-grid button {
+  min-width: 0;
+}
+.sticker-grid button img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}

@@ -4,6 +4,7 @@
  *  - 이모티콘 묶음(카카오톡처럼 27개): stickers/<묶음>/0..26.webp · 문구는 scripts/art/caption.py 가 폰트(주아·개구, OFL)로 얹음
  */
 const petFiles = import.meta.glob('../assets/pets/*/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
+import STICKER_SET_DATA from '../assets/stickers/sets.json'
 const stickerFiles = import.meta.glob('../assets/stickers/*/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 
 function group(files: Record<string, string>): Record<string, string[]> {
@@ -26,12 +27,8 @@ export const DEFAULT_PETS: { id: string; name: string; role: 'bride' | 'groom' }
 export const F = { idle: 0, walkA: 1, walkB: 2, wave: 3, sleep: 4, heart: 5, sit: 6, jump: 7, sad: 8 } as const
 
 export const STICKERS = group(stickerFiles)
-export const STICKER_SETS: { key: string; name: string }[] = [
-  { key: 'couple', name: '말랑 커플' },
-  { key: 'baby', name: '아기 부부' },
-  { key: 'smug', name: '킹받는 커플' }
-]
-export const STICKER_KO = ['안녕', '고마워', '미안해', '사랑해', 'ㅇㅋ', '좋아', 'ㅋㅋㅋ', '엉엉', '흥', '잘 자', '굿모닝', '보고 싶어', '뭐 해', '화이팅', '축하해', '헐', '배고파', '수고했어', '이거 어때', '계약 완료', '예산 초과', '같이 가자', '고민 중', '결혼하자', '최고야', '부끄', '기다릴게']
+/** 이모티콘 묶음 (순서·이름·27개 문구) · scripts/art/build_stickers_v3.py 가 그림과 함께 만든다 */
+export const STICKER_SETS: { key: string; name: string; labels: string[] }[] = STICKER_SET_DATA
 
 export function stickerUrl(ref: string | null | undefined): string | null {
   const m = /^([a-z]+)\/(\d+)$/.exec(ref ?? '')

@@ -12,7 +12,7 @@ import type { CommentRow } from '@/common/Comments'
 import { useCheckItems } from '@/pages/Checklist'
 import { sameUrl } from '@/pages/Pick'
 import { EMOJI_TABS, isBigEmoji, REACTIONS } from './emoji'
-import { STICKER_KO, STICKER_SETS, STICKERS, stickerUrl } from '@/common/art'
+import { STICKER_SETS, STICKERS, stickerUrl } from '@/common/art'
 
 /**
  * 대화방 (chat 모음 · 쌓기만) · 기획서 3-12 + 사용자 요청(2026-12-15): 채팅방처럼
@@ -596,13 +596,15 @@ function Composer({
       )}
       {emoji && (
         <div className="emoji-pop">
-          <div className="emoji-tabs">
+          <div className="stk-tabs">
             {STICKER_SETS.map((t) => (
-              <button key={t.key} className={`stk-tab${tab === 'stk:' + t.key ? ' on' : ''}`} onClick={() => setTab('stk:' + t.key)}>
-                <img src={STICKERS[t.key]?.[0]} alt="" />
-                {t.name}
+              <button key={t.key} className={`stk-tab${tab === 'stk:' + t.key ? ' on' : ''}`} title={t.name} onClick={() => setTab('stk:' + t.key)}>
+                <img src={STICKERS[t.key]?.[0]} alt={t.name} />
               </button>
             ))}
+          </div>
+          <div className="emoji-tabs">
+            {tab.startsWith('stk:') && <span className="stk-name">{STICKER_SETS.find((x) => x.key === tab.slice(4))?.name}</span>}
             {tabs.map((t) => (
               <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
                 {t.name}
@@ -614,13 +616,13 @@ function Composer({
               {(STICKERS[tab.slice(4)] ?? []).map((url, i) => (
                 <button
                   key={i}
-                  title={STICKER_KO[i]}
+                  title={STICKER_SETS.find((x) => x.key === tab.slice(4))?.labels[i]}
                   onClick={() => {
                     onSticker(`${tab.slice(4)}/${i}`)
                     setEmoji(false)
                   }}
                 >
-                  <img src={url} alt={STICKER_KO[i]} />
+                  <img src={url} alt={STICKER_SETS.find((x) => x.key === tab.slice(4))?.labels[i] ?? ''} />
                 </button>
               ))}
             </div>
