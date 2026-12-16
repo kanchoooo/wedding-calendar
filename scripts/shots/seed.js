@@ -57,11 +57,17 @@ window.__seedMore = async (api, me, P, id) => {
   const colors = [['#d9c2b0', '#a98b78'], ['#e8d9cf', '#c9a68f'], ['#cfd8d0', '#8ea596'], ['#efe3d8', '#b8957d'], ['#d7cbd9', '#9b87a3']]
   const slots = ['lobby', 'ceremony', 'bride', 'banquet', 'outside']
   for (let i = 0; i < 5; i++) {
-    const c = document.createElement('canvas'); c.width = 640; c.height = 480
-    const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 0, 640, 480); gr.addColorStop(0, colors[i][0]); gr.addColorStop(1, colors[i][1]); x.fillStyle = gr; x.fillRect(0, 0, 640, 480)
-    x.fillStyle = 'rgba(255,255,255,.55)'; for (let k = 0; k < 6; k++) x.fillRect(60 + k * 90, 120, 50, 260)
-    const b = await new Promise((r) => c.toBlob(r, 'image/png'))
-    const pid = await api.mediaAddData('albHallDEMO', `hall${i}.png`, new Uint8Array(await b.arrayBuffer()), slots[i])
+    let bytes
+    // 견본 홀투어 사진(art-src/demo-hall-*.png 를 run.mjs 가 넣어 줌)이 있으면 그것, 없으면 단색 그림
+    if (window.__DEMO_PHOTOS?.[i]) bytes = Uint8Array.from(atob(window.__DEMO_PHOTOS[i].split(',')[1]), (ch) => ch.charCodeAt(0))
+    else {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 480
+      const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 0, 640, 480); gr.addColorStop(0, colors[i][0]); gr.addColorStop(1, colors[i][1]); x.fillStyle = gr; x.fillRect(0, 0, 640, 480)
+      x.fillStyle = 'rgba(255,255,255,.55)'; for (let k = 0; k < 6; k++) x.fillRect(60 + k * 90, 120, 50, 260)
+      const b = await new Promise((r) => c.toBlob(r, 'image/png'))
+      bytes = new Uint8Array(await b.arrayBuffer())
+    }
+    const pid = await api.mediaAddData('albHallDEMO', `hall${i}.${window.__DEMO_PHOTOS?.[i] ? 'jpg' : 'png'}`, bytes, slots[i])
     await api.dbSet('photos', pid, { [`stars.${me}`]: 4 - (i % 3), [`heart.${P}`]: i === 1, [`stars.${P}`]: 5 - i })
     ;(window.__pids ??= []).push(pid)
   }

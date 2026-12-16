@@ -13,7 +13,7 @@ import { join } from 'node:path'
 const sh = (cmd, opts = {}) => execSync(cmd, { stdio: 'inherit', ...opts })
 const out = (cmd) => execSync(cmd, { encoding: 'utf8' }).trim()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const bump = process.argv[2] ?? 'patch'
+const bump = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'patch'
 const PROFILE = process.env.APPLE_KEYCHAIN_PROFILE ?? 'minimi-notary'
 const REPO = 'kanchoooo/wedding-calendar'
 
@@ -23,11 +23,16 @@ if (out('git status --porcelain')) throw new Error('커밋하지 않은 변경�
 if (!existsSync(join(homedir(), '.minimi-signing', 'DeveloperID_Application.p12'))) {
   throw new Error('서명 인증서(~/.minimi-signing/DeveloperID_Application.p12)가 없어요 (README 참고)')
 }
+// 공증: 키체인 프로필이 없으면 App Store Connect API 키 파일로 (build-mac.mjs 와 같은 규칙)
 try {
   execSync(`xcrun notarytool history --keychain-profile ${PROFILE}`, { stdio: 'ignore' })
 } catch {
-  throw new Error(`공증 프로필 "${PROFILE}" 이 없어요. README 의 notarytool store-credentials 를 먼저 실행해 주세요.`)
+  if (!existsSync(join(homedir(), '.appstoreconnect', 'private_keys', 'AuthKey_9G9D5TUDB4.p8')) || !existsSync(join(homedir(), '.appstoreconnect', 'issuer_id'))) {
+    throw new Error(`공증 방법이 없어요(키체인 프로필 "${PROFILE}" 도 API 키 파일도 없음).`)
+  }
 }
+// --hold: 맥·윈도우를 초안에 다 올리고 공개는 하지 않는다 (다운로드 쪽과 같은 날 공개할 때)
+const hold = process.argv.includes('--hold')
 const token = out('gh auth token')
 
 // ── 1. 버전 + 태그 ──
@@ -42,11 +47,17 @@ if (bump === 'current') {
 }
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version
 const tag = `v${version}`
-// 초안을 먼저 하나 만들어 둔다 (맥·윈도우 업로드가 같은 초안을 쓰도록)
-sh(`gh release create ${tag} --repo ${REPO} --draft --verify-tag --title "${tag}" --generate-notes`)
+// 초안을 먼저 하나 만들어 둔다 (맥·윈도우 업로드가 같은 초안을 쓰도록) · 안내문은 docs/release-notes/<버전>.md 가 있으면 그것
+const notes = `docs/release-notes/${version}.md`
+try {
+  execSync(`gh release view ${tag} --repo ${REPO}`, { stdio: 'ignore' }) // 윈도우 액션이 먼저 만들었으면 그대로 쓴다
+} catch {
+  sh(`gh release create ${tag} --repo ${REPO} --draft --verify-tag --title "${tag}" ${existsSync(notes) ? '' : '--generate-notes'}`)
+}
+if (existsSync(notes)) sh(`gh release edit ${tag} --repo ${REPO} --notes-file ${notes}`)
 
 // ── 2. 맥 빌드·서명·공증·업로드 ──
-sh('node scripts/build-mac.mjs --publish', { env: { ...process.env, GH_TOKEN: token, APPLE_KEYCHAIN_PROFILE: PROFILE } })
+sh("node scripts/build-mac.mjs --publish", { env: { ...process.env, GH_TOKEN: token } })
 
 // ── 3. 윈도우 빌드 기다렸다가 공개 ──
 console.log('\n윈도우 빌드(GitHub Actions) 기다리는 중…')
@@ -57,6 +68,10 @@ for (let i = 0; ; i++) {
   if (!missing.length) break
   if (i > 120) throw new Error(`30분이 지나도 안 올라온 파일: ${missing.join(', ')} — Actions 탭을 확인해 주세요`)
   await sleep(15_000)
+}
+if (hold) {
+  console.log(`\n${tag} 초안에 맥·윈도우 파일을 모두 올렸어요. 공개: gh release edit ${tag} --repo ${REPO} --draft=false --latest`)
+  process.exit(0)
 }
 sh(`gh release edit ${tag} --repo ${REPO} --draft=false --latest`)
 console.log(`\n${tag} 배포 완료!`)

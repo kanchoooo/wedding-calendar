@@ -40,14 +40,24 @@ if (!existsSync(p12) || !existsSync(pwFile)) {
 if (!existsSync(G2) || createHash('sha256').update(readFileSync(G2)).digest('hex') !== G2_SHA256) {
   throw new Error(`G2 중간 인증서가 없거나 내용이 달라요: ${G2}`)
 }
-let notarize = true
+// 공증 방법: ① 키체인 프로필(minimi-notary) ② 없으면 App Store Connect API 키 파일을 직접 (키체인을 건드리지 않음 · 키보관함 README 의 9G9D5TUDB4)
+const ascKey = process.env.APPLE_API_KEY ?? join(homedir(), '.appstoreconnect', 'private_keys', 'AuthKey_9G9D5TUDB4.p8')
+const ascKeyId = process.env.APPLE_API_KEY_ID ?? '9G9D5TUDB4'
+const ascIssuerFile = join(homedir(), '.appstoreconnect', 'issuer_id')
+let notaryAuth = null
 try {
   execSync(`xcrun notarytool history --keychain-profile ${profile}`, { stdio: 'ignore' })
+  notaryAuth = ['--keychain-profile', profile]
 } catch {
-  notarize = false
+  if (existsSync(ascKey) && (process.env.APPLE_API_ISSUER || existsSync(ascIssuerFile))) {
+    const issuer = process.env.APPLE_API_ISSUER ?? readFileSync(ascIssuerFile, 'utf8').trim()
+    notaryAuth = ['--key', ascKey, '--key-id', ascKeyId, '--issuer', issuer]
+    console.log(`공증: API 키 ${ascKeyId} 파일로 (키체인 프로필 없음)`)
+  }
 }
-if (!notarize && publish) throw new Error(`공증 프로필 "${profile}" 이 없어요. 배포 전에 공증 설정이 필요해요.`)
-if (!notarize) console.warn(`⚠ 공증 프로필 "${profile}" 이 없어 서명만 하고 공증은 건너뜁니다.`)
+const notarize = !!notaryAuth
+if (!notarize && publish) throw new Error(`공증 방법이 없어요(키체인 프로필 "${profile}" 도 API 키 파일도 없음). 배포 전에 공증 설정이 필요해요.`)
+if (!notarize) console.warn(`⚠ 공증 방법이 없어 서명만 하고 공증은 건너뜁니다.`)
 
 const IDENTITY = 'KWANGJO KIM (GQJXPJX34S)'
 // 다른 프로젝트 빌드와 이름이 겹치지 않게
@@ -224,11 +234,12 @@ const env = {
   ...process.env,
   CSC_KEYCHAIN: keychain,
   CSC_NAME: IDENTITY,
-  ...(notarize ? { APPLE_KEYCHAIN_PROFILE: profile } : {})
+  ...(notaryAuth?.[0] === '--keychain-profile' ? { APPLE_KEYCHAIN_PROFILE: profile } : {}),
+  ...(notaryAuth?.[0] === '--key' ? { APPLE_API_KEY: notaryAuth[1], APPLE_API_KEY_ID: notaryAuth[3], APPLE_API_ISSUER: notaryAuth[5] } : {})
 }
 delete env.CSC_LINK
 delete env.CSC_KEY_PASSWORD
-if (!notarize) delete env.APPLE_KEYCHAIN_PROFILE
+if (notaryAuth?.[0] !== '--keychain-profile') delete env.APPLE_KEYCHAIN_PROFILE
 if (publish) env.GH_TOKEN = process.env.GH_TOKEN ?? execSync('gh auth token', { encoding: 'utf8' }).trim()
 
 try {
@@ -247,11 +258,11 @@ if (publish) uploadToDraft()
 /** dmg 도 공증·스테이플 → 내려받은 dmg 를 열 때부터 Gatekeeper 가 확인할 수 있게 */
 function notarizeDmg() {
   console.log(`\ndmg 공증 중… ${DMG}`)
-  const res = JSON.parse(execFileSync('xcrun', ['notarytool', 'submit', DMG, '--keychain-profile', profile, '--wait', '--output-format', 'json'], { encoding: 'utf8' }))
+  const res = JSON.parse(execFileSync('xcrun', ['notarytool', 'submit', DMG, ...notaryAuth, '--wait', '--output-format', 'json'], { encoding: 'utf8' }))
   if (res.status !== 'Accepted') {
     let log = ''
     try {
-      log = execFileSync('xcrun', ['notarytool', 'log', res.id, '--keychain-profile', profile], { encoding: 'utf8' })
+      log = execFileSync('xcrun', ['notarytool', 'log', res.id, ...notaryAuth], { encoding: 'utf8' })
     } catch {
       /* 로그 없음 */
     }

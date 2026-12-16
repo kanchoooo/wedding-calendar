@@ -1,8 +1,8 @@
 // 화면 찍기: 견본 자료를 넣은 새 userData 로 앱을 숨은 창으로 띄워 여러 화면을 찍는다 (시험 전용)
 // 사용법: node scripts/shots/run.mjs [화면1,화면2,…]   → test-output/shots/<화면>.png
 //   화면 이름 = 라우트 (예: home, checklist/venue.tour, calendar). 「onboarding」은 처음 설정 화면.
-import { spawn } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { mkdirSync, readdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
@@ -12,9 +12,19 @@ const electron = require('electron')
 const routes = (process.argv[2] ?? 'onboarding ;; home ;; checklist/venue.tour').split(' ;; ').map((x) => x.trim()).filter(Boolean)
 const out = resolve('test-output/shots')
 const ud = resolve('test-output/ud-shots')
+const ud0 = resolve('test-output/shots-tmp')
+mkdirSync(ud0, { recursive: true })
 rmSync(ud, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
-const seed = readFileSync('scripts/shots/seed.js', 'utf8')
+// 견본 홀투어 사진: art-src/demo-hall-*.png 를 작은 jpg 로 줄여 data URL 로 넣는다 (없으면 단색 그림)
+const demo = ['lobby', 'ceremony', 'bride', 'banquet', 'outside'].map((k) => {
+  const src = readdirSync('art-src').filter((f) => f.startsWith(`demo-hall-${k}_`)).sort().pop()
+  if (!src) return null
+  const out = join(ud0, `demo-${k}.jpg`)
+  execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '80', '-Z', '1024', join('art-src', src), '--out', out], { stdio: 'ignore' })
+  return 'data:image/jpeg;base64,' + readFileSync(out).toString('base64')
+})
+const seed = `window.__DEMO_PHOTOS = ${JSON.stringify(demo)};\n` + readFileSync('scripts/shots/seed.js', 'utf8')
 const steps = routes
   .map((r, i) => {
     if (i === 0 && r === 'onboarding') return ''
