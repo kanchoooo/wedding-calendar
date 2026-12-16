@@ -1,3 +1,4 @@
+import { uptime as osUptime } from 'os'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, Notification, powerMonitor, shell, Tray } from 'electron'
 import { copyFileSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
@@ -64,7 +65,13 @@ let pets: Pets
 const ourWins = new Set<BrowserWindow>()
 let unread = 0
 let syncStatus: import('@shared/api').SyncStatus = { state: 'off', lastSync: null, pendingFiles: 0 }
-const startHidden = process.argv.includes('--hidden') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin)
+/**
+ * 컴퓨터를 켜며 자동으로 시작됐으면 창 없이 트레이에만 (윈도우: --hidden 인자)
+ * 맥 13 이상은 wasOpenedAtLogin 이 늘 false 라, 자동 시작을 켜 두었고 켜진 지 3분 안이면 로그인 때 시작된 것으로 본다
+ */
+const startHidden =
+  process.argv.includes('--hidden') ||
+  (process.platform === 'darwin' && app.isPackaged && (app.getLoginItemSettings().wasOpenedAtLogin || (app.getLoginItemSettings().openAtLogin && osUptime() < 180)))
 const live = new Set<Notification>()
 
 function showMain(route?: string): void {
@@ -679,6 +686,12 @@ app.whenReady().then(() => {
       toScreens('pet:away', away)
     }
   }, 20_000)
+  // 잠자기에서 깨거나 화면 잠금을 풀면 상대와 다시 연결 (릴레이·WebRTC 연결이 잠든 사이 끊겨 있을 수 있음)
+  const reconnect = (): void => {
+    setTimeout(() => syncWin?.webContents.send('sync:now'), 5000)
+  }
+  powerMonitor.on('resume', reconnect)
+  powerMonitor.on('unlock-screen', reconnect)
   feeds.refreshAll()
 })
 
