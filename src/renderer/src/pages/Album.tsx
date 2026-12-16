@@ -230,7 +230,7 @@ function NewAlbum({ item, onClose, presetIds }: { item?: string; onClose: () => 
     >
       <div className="stack">
         <Seg<AlbumType> value={type} onChange={setType} options={(Object.keys(TYPE_KO) as AlbumType[]).map((k) => [k, TYPE_KO[k]])} />
-        <input className="input" autoFocus value={name} placeholder={type === 'hall' ? '예: 아펠가모 광화문' : type === 'dress' ? '예: 라포레 드레스' : '이름'} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => isEnter(e) && name.trim() && void make()} />
+        <input className="input" autoFocus value={name} placeholder={type === 'hall' ? '예: ○○ 웨딩홀' : type === 'dress' ? '예: ○○ 드레스' : '이름'} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => isEnter(e) && name.trim() && void make()} />
       </div>
     </Modal>
   )

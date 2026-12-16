@@ -280,7 +280,7 @@ export function DeleteVendor({ v, onClose, after }: { v: Vendor & { id: string }
 }
 
 function example(k: string): string {
-  return ({ hall: '아펠가모 광화문', studio: '○○ 스튜디오', dress: '○○ 드레스', makeup: '○○ 메이크업', meeting: '○○ 한정식', honeymoon: '발리 7일', house: '○○ 아파트 84', appliance: '○○ 냉장고' } as Record<string, string>)[k] ?? '이름'
+  return ({ hall: '○○ 웨딩홀', studio: '○○ 스튜디오', dress: '○○ 드레스', makeup: '○○ 메이크업', meeting: '○○ 한정식', honeymoon: '발리 7일', house: '○○ 아파트 84', appliance: '○○ 냉장고' } as Record<string, string>)[k] ?? '이름'
 }
 
 function EmptyCat({ cat }: { cat: PickCat }): JSX.Element {
