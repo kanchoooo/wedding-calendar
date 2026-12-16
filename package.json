@@ -1,6 +1,6 @@
 {
   "name": "wedding-calendar",
-  "version": "0.1.3",
+  "version": "1.0.0",
   "private": true,
   "description": "웨딩캘린더 PC: 둘이 함께 쓰는 결혼 준비 프로그램(체크리스트·달력·가계부·홀투어 앨범·커플 연결)",
   "main": "./out/main/index.js",
