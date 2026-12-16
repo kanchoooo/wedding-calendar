@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>웨딩캘린더 연결 시험</title>
+    <style>
+      body { font: 15px/1.6 -apple-system, 'Malgun Gothic', sans-serif; margin: 0; background: #fbf8f4; color: #3a2f2a; }
+      main { max-width: 640px; margin: 40px auto; padding: 0 20px; }
+      h1 { font-size: 22px; }
+      .card { background: #fff; border: 1px solid #eee3d8; border-radius: 14px; padding: 16px 18px; margin: 12px 0; }
+      #state { font-weight: 700; font-size: 18px; }
+      dl { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; margin: 0; }
+      dt { color: #8a7a70; }
+      dd { margin: 0; font-variant-numeric: tabular-nums; }
+      button { font: inherit; padding: 8px 16px; border-radius: 10px; border: 0; background: #b5566a; color: #fff; cursor: pointer; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      #log { font-size: 12px; color: #8a7a70; max-height: 200px; overflow: auto; padding-left: 18px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>웨딩캘린더 연결 시험</h1>
+      <p>앱과 같은 연결 방식(공개 Nostr 릴레이 · WebRTC 직접 연결 · 짝 확인)으로 두 컴퓨터가 서로 찾는지 확인하는 시험 쪽이에요. 개인 정보는 주고받지 않고, 무작위 시험 자료만 보내요.</p>
+      <div class="card"><div id="state">준비 중</div></div>
+      <div class="card">
+        <dl>
+          <dt>이 컴퓨터</dt><dd id="me">-</dd>
+          <dt>연결까지</dt><dd id="took">-</dd>
+          <dt>연결 길</dt><dd id="path">-</dd>
+          <dt>왕복 시간</dt><dd id="rtt">-</dd>
+          <dt>파일 받기</dt><dd id="xfer">-</dd>
+        </dl>
+        <p><button id="get" disabled>상대에게서 10MB 받기</button></p>
+      </div>
+      <ol id="log"></ol>
+    </main>
+    <script type="module" src="./src/probe/main.ts"></script>
+  </body>
+</html>

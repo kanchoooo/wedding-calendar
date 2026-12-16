@@ -19,7 +19,8 @@
     "dist:win": "electron-vite build && electron-builder --win --x64 --publish never",
     "verify:mac": "node scripts/verify-mac.mjs",
     "release": "node scripts/release.mjs",
-    "features": "node scripts/e2e/features.mjs"
+    "features": "node scripts/e2e/features.mjs",
+    "probe": "vite build -c scripts/probe/vite.config.mjs"
   },
   "repository": {
     "type": "git",
